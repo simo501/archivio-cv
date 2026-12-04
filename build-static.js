@@ -1,14 +1,17 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { parseCSV } from './data.js';
 
 const read = file => readFile(new URL(file, import.meta.url), 'utf8');
+const csvFiles = (await readdir(new URL('.', import.meta.url))).filter(file => file.toLowerCase().endsWith('.csv'));
+if (csvFiles.length !== 1) throw new Error(`Expected exactly one CSV file in the project folder; found ${csvFiles.length}.`);
 const [template, styles, theme, helpers, app, csv] = await Promise.all([
   'index.template.html', 'styles.css', 'theme.js', 'data.js', 'app.js',
-  'cv_con_licei_master_senza_duplicati.csv',
+  csvFiles[0],
 ].map(read));
 
 // Escape HTML delimiters so source values cannot terminate the data script.
-const data = JSON.stringify(parseCSV(csv)).replace(/</g, '\\u003c');
+const { headers, records } = parseCSV(csv);
+const data = JSON.stringify({ headers, rows: records.map(record => headers.map(header => record[header])) }).replace(/</g, '\\u003c');
 const script = `${helpers.replace(/^export /gm, '')}\n${app}`;
 const safeScript = value => value.replace(/<\/script/gi, '<\\/script');
 const html = template

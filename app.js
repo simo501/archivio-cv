@@ -130,7 +130,9 @@ function load() {
   app.setAttribute('aria-busy', 'true');
   try {
     const data = JSON.parse(document.getElementById('archive-data').textContent);
-    headers = data.headers; recordCount = data.records.length; people = groupPeople(data.records);
+    headers = data.headers;
+    const records = data.rows.map(row => Object.fromEntries(headers.map((header, index) => [header, row[index]])));
+    recordCount = records.length; people = groupPeople(records);
     route();
   } catch (error) {
     console.error('Impossibile caricare il CSV:', error);

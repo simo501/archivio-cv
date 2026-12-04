@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { parseCSV, groupPeople, normalize, inferSurname } from './data.js';
 
 test('surname inference handles multiple given names, particles, apostrophes and accents', () => {
@@ -23,17 +23,18 @@ test('CSV preserves quoted punctuation, multiline evidence, Unicode and empty fi
 });
 
 test('every source record and field is retained when grouping the actual archive', async () => {
-  const csv = await readFile(new URL('cv_con_licei_master_senza_duplicati.csv', import.meta.url), 'utf8');
+  const csvFiles = (await readdir(new URL('.', import.meta.url))).filter(file => file.toLowerCase().endsWith('.csv'));
+  assert.equal(csvFiles.length, 1, 'Keep exactly one CSV file in the project folder.');
+  const csv = await readFile(new URL(csvFiles[0], import.meta.url), 'utf8');
   const { headers, records } = parseCSV(csv);
   const people = groupPeople(records);
-  assert.equal(headers.length, 10);
-  assert.equal(records.length, 5216);
-  assert.equal(people.length, 2262);
+  assert.ok(headers.includes('persona'));
+  assert.ok(records.length > 0);
+  assert.equal(people.length, new Set(records.map(record => record.persona)).size);
   assert.equal(people.reduce((sum, person) => sum + person.records.length, 0), records.length);
   assert.equal(new Set(people.flatMap(person => person.records)).size, records.length);
   for (const person of people) {
     assert.ok(person.records.every(record => record.persona === person.name));
     assert.ok(person.records.every(record => Object.keys(record).length === headers.length));
   }
-  assert.ok(people.find(person => person.name === 'Paolo Furgoni').records.length > 1);
 });
