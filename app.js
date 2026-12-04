@@ -2,7 +2,7 @@ const PAGE_SIZE = 50;
 const app = document.getElementById('app');
 const number = new Intl.NumberFormat('it-IT');
 let people = [], headers = [], recordCount = 0;
-let query = '', page = 1, listScroll = 0;
+let query = '', initial = '', surnameInitial = '', page = 1, listScroll = 0;
 
 const labels = {
   persona: 'Persona', pdf_diversi: 'PDF diversi', filename: 'Nome del file',
@@ -27,6 +27,12 @@ function renderHome() {
       <input id="search" type="search" placeholder="Scrivi un nome o un cognome…" autocomplete="off" value="${escape(query)}" aria-describedby="search-hint"><button id="clear-search" type="button" ${query ? '' : 'hidden'}>Cancella</button></div>
       <p id="search-hint">Seleziona un nome per consultare la scheda completa.</p></div>
       <div class="list-heading"><h2>Indice delle persone</h2><span id="result-count" role="status" aria-live="polite"></span></div>
+      <div class="directory-tools"><div class="letter-filter" role="group" aria-label="Filtra per iniziale del nome">
+      <span class="filter-label">Iniziale del nome</span><div class="letter-buttons">${['', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(letter => `<button type="button" data-filter="name" data-letter="${letter}" aria-pressed="${initial === letter}">${letter || 'Tutte'}</button>`).join('')}</div></div>
+      <div class="letter-filter" role="group" aria-label="Filtra per iniziale del cognome" aria-describedby="surname-hint">
+      <span class="filter-label">Iniziale del cognome</span><div class="letter-buttons">${['', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(letter => `<button type="button" data-filter="surname" data-letter="${letter}" aria-pressed="${surnameInitial === letter}">${letter || 'Tutte'}</button>`).join('')}</div>
+      <p id="surname-hint" class="filter-hint">Il cognome è ricavato dal nome completo: alcuni cognomi composti potrebbero essere indicizzati sotto l’ultima parola.</p></div>
+      <div id="page-jump"></div></div>
       <div class="column-heading"><span>Nome e cognome</span><span>Record</span></div>
       <div id="results"></div><nav id="pagination" aria-label="Pagine dell’elenco"></nav>
     </section>`;
@@ -41,25 +47,57 @@ function renderHome() {
     document.getElementById('clear-search').hidden = true;
     renderResults(); document.getElementById('search').focus();
   });
+  document.querySelectorAll('[data-letter]').forEach(button => button.addEventListener('click', () => {
+    if (button.dataset.filter === 'surname') surnameInitial = button.dataset.letter;
+    else initial = button.dataset.letter;
+    page = 1;
+    renderResults();
+  }));
   renderResults();
+}
+
+function goToPage(nextPage) {
+  page = nextPage;
+  renderResults();
+  document.querySelector('.list-heading').scrollIntoView({ block: 'start' });
+  document.querySelector('.person-row')?.focus({ preventScroll: true });
 }
 
 function renderResults() {
   const terms = normalize(query).split(/\s+/).filter(Boolean);
-  const filtered = people.filter(person => terms.every(term => person.search.includes(term)));
+  const searchResults = people.filter(person => terms.every(term => person.search.includes(term)));
+  const matchesName = person => !initial || person.search.startsWith(initial.toLowerCase());
+  const matchesSurname = person => !surnameInitial || person.surname.startsWith(surnameInitial.toLowerCase());
+  const filtered = searchResults.filter(person => matchesName(person) && matchesSurname(person));
+  document.querySelectorAll('[data-letter]').forEach(button => {
+    const letter = button.dataset.letter;
+    const isSurname = button.dataset.filter === 'surname';
+    const active = isSurname ? surnameInitial : initial;
+    const available = searchResults.filter(isSurname ? matchesName : matchesSurname);
+    button.setAttribute('aria-pressed', String(letter === active));
+    button.disabled = !!letter && letter !== active && !available.some(person => (isSurname ? person.surname : person.search).startsWith(letter.toLowerCase()));
+  });
   const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   page = Math.min(page, pages);
   const start = (page - 1) * PAGE_SIZE;
-  document.getElementById('result-count').textContent = `${number.format(filtered.length)} ${filtered.length === 1 ? 'persona' : 'persone'}${query ? (filtered.length === 1 ? ' trovata' : ' trovate') : ''}`;
+  document.getElementById('result-count').textContent = `${number.format(filtered.length)} ${filtered.length === 1 ? 'persona' : 'persone'}${query ? (filtered.length === 1 ? ' trovata' : ' trovate') : ''}${initial ? ` · Nome: ${initial}` : ''}${surnameInitial ? ` · Cognome: ${surnameInitial}` : ''}`;
   document.getElementById('results').innerHTML = filtered.length
     ? `<ul class="people-list">${filtered.slice(start, start + PAGE_SIZE).map(person => `<li><a class="person-row" href="#persona/${encodeURIComponent(person.name)}"><span class="person-name">${escape(person.name)}</span><span class="record-count">${countLabel(person.records.length)}</span></a></li>`).join('')}</ul>`
-    : `<div class="empty-state"><h3>Nessuna persona trovata</h3><p>Prova con un altro nome o cancella la ricerca per vedere l’intero archivio.</p></div>`;
+    : `<div class="empty-state"><h3>Nessuna persona trovata</h3><p>Prova con un altro nome, cancella la ricerca o seleziona “Tutte” tra le iniziali.</p></div>`;
+  const pageJump = suffix => `<form class="page-jump"><label for="jump-${suffix}">Vai a pagina</label><input id="jump-${suffix}" name="page" type="number" inputmode="numeric" min="1" max="${pages}" step="1" value="${page}" required aria-describedby="pages-${suffix}"><span id="pages-${suffix}">di ${pages}</span><button type="submit">Vai</button></form>`;
+  document.getElementById('page-jump').innerHTML = filtered.length ? pageJump('top') : '';
   document.getElementById('pagination').innerHTML = filtered.length ? `<span>${number.format(start + 1)}–${number.format(Math.min(start + PAGE_SIZE, filtered.length))} di ${number.format(filtered.length)}</span><div class="page-controls"><button id="previous" ${page === 1 ? 'disabled' : ''}>Precedente</button><span>Pagina ${page} di ${pages}</span><button id="next" ${page === pages ? 'disabled' : ''}>Successiva</button></div>` : '';
+  if (filtered.length) document.getElementById('pagination').insertAdjacentHTML('beforeend', pageJump('bottom'));
+  document.querySelectorAll('.page-jump').forEach(form => form.addEventListener('submit', event => {
+    event.preventDefault();
+    const input = form.elements.namedItem('page');
+    if (!form.reportValidity()) return;
+    const nextPage = Number(input.value);
+    if (Number.isInteger(nextPage) && nextPage >= 1 && nextPage <= pages) goToPage(nextPage);
+  }));
   for (const [id, delta] of [['previous', -1], ['next', 1]]) {
     document.getElementById(id)?.addEventListener('click', () => {
-      page += delta; renderResults();
-      document.querySelector('.list-heading').scrollIntoView({ block: 'start' });
-      document.querySelector('.person-row')?.focus({ preventScroll: true });
+      goToPage(page + delta);
     });
   }
   document.querySelectorAll('.person-row').forEach(link => link.addEventListener('click', () => { listScroll = window.scrollY; }));

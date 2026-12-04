@@ -32,11 +32,22 @@ export function normalize(value) {
   return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('it').trim();
 }
 
+// The CSV has full names only. Use the final word and adjacent surname particles.
+// Other compound surnames cannot be identified reliably without separate fields.
+export function inferSurname(fullName) {
+  const words = fullName.trim().split(/\s+/);
+  if (words.length < 2) return '';
+  const particles = new Set(['d', 'da', 'dal', 'dalla', 'dalle', 'de', 'degli', 'dei', 'del', 'della', 'delle', 'di', 'do', 'dos', 'du', 'la', 'le', 'lo', 'van', 'von', 'den', 'der']);
+  let start = words.length - 1;
+  while (start > 1 && particles.has(normalize(words[start - 1]).replace(/['’]$/, ''))) start--;
+  return words.slice(start).join(' ');
+}
+
 export function groupPeople(records) {
   const groups = new Map();
   for (const record of records) {
     const name = record.persona;
-    if (!groups.has(name)) groups.set(name, { name, records: [], search: normalize(name) });
+    if (!groups.has(name)) groups.set(name, { name, records: [], search: normalize(name), surname: normalize(inferSurname(name)) });
     groups.get(name).records.push(record);
   }
   return [...groups.values()].sort((a, b) => a.name.localeCompare(b.name, 'it'));

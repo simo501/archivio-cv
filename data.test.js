@@ -1,7 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { parseCSV, groupPeople, normalize } from './data.js';
+import { parseCSV, groupPeople, normalize, inferSurname } from './data.js';
+
+test('surname inference handles multiple given names, particles, apostrophes and accents', () => {
+  assert.equal(inferSurname('Anna Maria Rossi'), 'Rossi');
+  assert.equal(inferSurname('Aldo Di Bacco'), 'Di Bacco');
+  assert.equal(inferSurname('Alessandra De Rossi'), 'De Rossi');
+  assert.equal(inferSurname('Alessandro D Alessandro'), 'D Alessandro');
+  assert.equal(inferSurname('Luca D’Angelo'), 'D’Angelo');
+  assert.equal(inferSurname('Maria  Del  Giudice'), 'Del Giudice');
+  assert.equal(inferSurname('Mario'), '');
+  const [person] = groupPeople([{ persona: 'Nicolo Sànchez' }]);
+  assert.equal(person.surname, 'sanchez');
+});
 
 test('CSV preserves quoted punctuation, multiline evidence, Unicode and empty fields', () => {
   const { headers, records } = parseCSV('\uFEFFpersona,evidence,status\r\n"Nicolò Rossi","A, B and ""C""\r\nsecond line",\r\n');
