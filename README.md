@@ -10,7 +10,7 @@ The home page shows how many people and records are in the current dataset. You 
 
 For a random profile, click “Mi sento fortunato” beside the search bar. It picks a person from the full archive, regardless of the current search or letter filters.
 
-The list shows 50 people at a time. Use “Vai a pagina” above or below the list to jump straight to a page. Each person's page includes all the fields from their CSV rows, including fields with no value. Going back to the list keeps your search, initial filter, page, and position.
+The list shows 50 people at a time. Use “Vai a pagina” above or below the list to jump straight to a page. Each person's page includes the fields from their CSV rows, including fields with no value. The retired `pdf_diversi` indicator is hidden; all source files and their PDF links are still shown. Going back to the list keeps your search, initial filter, page, and position.
 
 Each profile also lists its original curriculum PDFs. Click a PDF or a linked source filename to open the original document in a new tab. Multiple source files are listed separately, without repeating the same document for every qualification.
 
@@ -27,6 +27,8 @@ After that, replace the CSV and commit it to `main`, either from your computer o
 Keep the PDF URL list in `data/cv_links.txt`, one URL per line. The build matches the full PDF filename to the CSV's `.txt` filename, including its numeric IDs, using both `filename` and the pipe-separated `source_files` field. Matching is exact; it doesn't guess based on a person's name. Update this list when adding CVs and commit it alongside the CSV. Missing matches are reported during the build and shown without a link; conflicting URLs for the same source filename stop the build.
 
 Keep exactly one CSV file in `data/`. Its filename can change, but it must have a `persona` column. Other columns are included automatically, and row counts can change without updating the tests.
+
+The current dataset is `data/cv_con_licei_master_filtrato.csv`. Previous versions are kept in `data/archive/` and aren't included in the build. When `source_files` is absent, PDF links are matched using `filename`; all distinct files across a person's records are still listed.
 
 ### Building locally
 
@@ -57,7 +59,8 @@ The project is organized like this:
 │   └── pdf-links.js           # Validates and matches PDF links
 ├── data/
 │   ├── *.csv                  # Source dataset (exactly one)
-│   └── cv_links.txt           # Original PDF URLs
+│   ├── cv_links.txt           # Original PDF URLs
+│   └── archive/               # Previous datasets, excluded from the build
 ├── tests/                     # Data, build, PDF, and rendering checks
 ├── .github/workflows/         # Automatic GitHub Pages deployment
 ├── DESIGN_SYSTEM.md

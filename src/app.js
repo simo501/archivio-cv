@@ -6,7 +6,7 @@ let pdfLinks = new Map();
 let query = '', initial = '', surnameInitial = '', page = 1, listScroll = 0;
 
 const labels = {
-  persona: 'Persona', pdf_diversi: 'PDF diversi', filename: 'Nome del file',
+  persona: 'Persona', filename: 'Nome del file',
   university: 'Istituto / Università', degree_type: 'Tipo di titolo',
   field_of_study: 'Ambito di studio', graduation_year: 'Anno di conseguimento',
   status: 'Stato', evidence: 'Evidenza nel CV', source_files: 'File di origine',
@@ -163,8 +163,8 @@ function load() {
       const filename = decodeURIComponent(new URL(url).pathname.split('/').pop()).replace(/\.pdf$/i, '.txt');
       return [filename, url];
     }));
-    headers = data.headers;
-    const records = data.rows.map(row => Object.fromEntries(headers.map((header, index) => [header, row[index]])));
+    headers = data.headers.filter(header => header !== 'pdf_diversi');
+    const records = data.rows.map(row => Object.fromEntries(data.headers.map((header, index) => [header, row[index]])));
     recordCount = records.length; people = groupPeople(records);
     route();
   } catch (error) {
