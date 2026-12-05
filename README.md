@@ -8,6 +8,8 @@ Open `index.html` in your browser. Everything is included in that file, so it wo
 
 The home page shows how many people and records are in the current dataset. You can search by first name or surname, with or without accents. Separate A–Z filters let you choose the initial of the name and surname. Choose “Tutte” in either row to clear that filter. Both filters and search work together.
 
+For a random profile, click “Mi sento fortunato” beside the search bar. It picks a person from the full archive, regardless of the current search or letter filters.
+
 The list shows 50 people at a time. Use “Vai a pagina” above or below the list to jump straight to a page. Each person's page includes all the fields from their CSV rows, including fields with no value. Going back to the list keeps your search, initial filter, page, and position.
 
 Each profile also lists its original curriculum PDFs. Click a PDF or a linked source filename to open the original document in a new tab. Multiple source files are listed separately, without repeating the same document for every qualification.

@@ -26,7 +26,8 @@ function renderHome() {
       <div class="search-panel"><label for="search">Cerca una persona</label>
       <div class="search-input"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>
       <input id="search" type="search" placeholder="Scrivi un nome o un cognome…" autocomplete="off" value="${escape(query)}" aria-describedby="search-hint"><button id="clear-search" type="button" ${query ? '' : 'hidden'}>Cancella</button></div>
-      <p id="search-hint">Seleziona un nome per consultare la scheda completa.</p></div>
+      <div class="search-actions"><p id="search-hint">Seleziona un nome per consultare la scheda completa.</p>
+      <button id="feeling-lucky" type="button" title="Apri un profilo casuale dall’intero archivio" ${people.length ? '' : 'disabled'}>Mi sento fortunato</button></div></div>
       <div class="list-heading"><h2>Indice delle persone</h2><span id="result-count" role="status" aria-live="polite"></span></div>
       <div class="directory-tools"><div class="letter-filter" role="group" aria-label="Filtra per iniziale del nome">
       <span class="filter-label">Iniziale del nome</span><div class="letter-buttons">${['', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(letter => `<button type="button" data-filter="name" data-letter="${letter}" aria-pressed="${initial === letter}">${letter || 'Tutte'}</button>`).join('')}</div></div>
@@ -47,6 +48,12 @@ function renderHome() {
     document.getElementById('search').value = '';
     document.getElementById('clear-search').hidden = true;
     renderResults(); document.getElementById('search').focus();
+  });
+  document.getElementById('feeling-lucky').addEventListener('click', () => {
+    if (!people.length) return;
+    const person = people[Math.floor(Math.random() * people.length)];
+    listScroll = window.scrollY;
+    location.hash = `#persona/${encodeURIComponent(person.name)}`;
   });
   document.querySelectorAll('[data-letter]').forEach(button => button.addEventListener('click', () => {
     if (button.dataset.filter === 'surname') surnameInitial = button.dataset.letter;
