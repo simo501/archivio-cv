@@ -10,7 +10,7 @@ The home page shows how many people and records are in the current dataset. You 
 
 For a random profile, click “Mi sento fortunato” beside the search bar or below the breadcrumb on a profile page. It picks a person from the full archive, regardless of the current search or letter filters. From a profile, it always picks someone else, so you can keep reviewing the dataset without going back to the list.
 
-The list shows 50 people at a time. Use “Vai a pagina” above or below the list to jump straight to a page. Each person's page includes the fields from their CSV rows, including fields with no value. The retired `pdf_diversi` indicator is hidden; all source files and their PDF links are still shown. Going back to the list keeps your search, initial filter, page, and position.
+The list shows 50 people at a time. Above the results, a slider snaps to whole pages and updates the list as you drag. The − and + buttons move one page at a time. To enter an exact page number, use “Vai a pagina” at the bottom of the list. Each person's page includes the fields from their CSV rows, including fields with no value. The retired `pdf_diversi` indicator is hidden; all source files and their PDF links are still shown. Going back to the list keeps your search, initial filter, page, and position.
 
 Profiles with multiple records start with the record details closed. Click a record heading to open or close it; its subject and institution stay visible in the summary. A profile with just one record shows the details immediately.
 

@@ -41,7 +41,7 @@ function renderHome() {
       <div class="letter-filter" role="group" aria-label="Filtra per iniziale del cognome" aria-describedby="surname-hint">
       <span class="filter-label">Iniziale del cognome</span><div class="letter-buttons">${['', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(letter => `<button type="button" data-filter="surname" data-letter="${letter}" aria-pressed="${surnameInitial === letter}">${letter || 'Tutte'}</button>`).join('')}</div>
       <p id="surname-hint" class="filter-hint">Il cognome è ricavato dal nome completo: alcuni cognomi composti potrebbero essere indicizzati sotto l’ultima parola.</p></div>
-      <div id="page-jump"></div></div>
+      <div id="page-slider"></div></div>
       <div class="column-heading"><span>Nome e cognome</span><span>Record</span></div>
       <div id="results"></div><nav id="pagination" aria-label="Pagine dell’elenco"></nav>
     </section>`;
@@ -76,7 +76,7 @@ function goToPage(nextPage) {
   document.querySelector('.person-row')?.focus({ preventScroll: true });
 }
 
-function renderResults() {
+function renderResults({ keepSlider = false } = {}) {
   const terms = normalize(query).split(/\s+/).filter(Boolean);
   const searchResults = people.filter(person => terms.every(term => person.search.includes(term)));
   const matchesName = person => !initial || person.search.startsWith(initial.toLowerCase());
@@ -98,7 +98,29 @@ function renderResults() {
     ? `<ul class="people-list">${filtered.slice(start, start + PAGE_SIZE).map(person => `<li><a class="person-row" href="#persona/${encodeURIComponent(person.name)}"><span class="person-name">${escape(person.name)}</span><span class="record-count">${countLabel(person.records.length)}</span></a></li>`).join('')}</ul>`
     : `<div class="empty-state"><h3>Nessuna persona trovata</h3><p>Prova con un altro nome, cancella la ricerca o seleziona “Tutte” tra le iniziali.</p></div>`;
   const pageJump = suffix => `<form class="page-jump"><label for="jump-${suffix}">Vai a pagina</label><input id="jump-${suffix}" name="page" type="number" inputmode="numeric" min="1" max="${pages}" step="1" value="${page}" required aria-describedby="pages-${suffix}"><span id="pages-${suffix}">di ${pages}</span><button type="submit">Vai</button></form>`;
-  document.getElementById('page-jump').innerHTML = filtered.length ? pageJump('top') : '';
+  if (!keepSlider) {
+    document.getElementById('page-slider').innerHTML = filtered.length ? `<div class="page-slider"><div class="slider-heading"><label for="page-range">Sfoglia le pagine</label><output id="page-range-value" for="page-range">Pagina ${page} di ${pages}</output></div><div class="slider-controls"><button id="slider-previous" type="button" aria-label="Pagina precedente">−</button><input id="page-range" type="range" min="1" max="${pages}" step="1" value="${page}" aria-describedby="page-range-hint" ${pages === 1 ? 'disabled' : ''}><button id="slider-next" type="button" aria-label="Pagina successiva">+</button></div><p id="page-range-hint">Uno scatto per pagina. Usa − e + per spostarti di una pagina.</p></div>` : '';
+    if (filtered.length) {
+      const slider = document.getElementById('page-range');
+      const selectPage = nextPage => {
+        page = Math.max(1, Math.min(pages, nextPage));
+        slider.value = page;
+        // Keep the range element alive so dragging and keyboard focus aren't interrupted.
+        renderResults({ keepSlider: true });
+      };
+      slider.addEventListener('input', () => selectPage(Number(slider.value)));
+      document.getElementById('slider-previous').addEventListener('click', () => selectPage(page - 1));
+      document.getElementById('slider-next').addEventListener('click', () => selectPage(page + 1));
+    }
+  }
+  if (filtered.length) {
+    const slider = document.getElementById('page-range');
+    document.getElementById('page-range-value').textContent = `Pagina ${page} di ${pages}`;
+    slider.setAttribute('aria-valuetext', `Pagina ${page} di ${pages}`);
+    slider.style.setProperty('--range-progress', `${pages > 1 ? (page - 1) / (pages - 1) * 100 : 0}%`);
+    document.getElementById('slider-previous').disabled = page === 1;
+    document.getElementById('slider-next').disabled = page === pages;
+  }
   document.getElementById('pagination').innerHTML = filtered.length ? `<span>${number.format(start + 1)}–${number.format(Math.min(start + PAGE_SIZE, filtered.length))} di ${number.format(filtered.length)}</span><div class="page-controls"><button id="previous" ${page === 1 ? 'disabled' : ''}>Precedente</button><span>Pagina ${page} di ${pages}</span><button id="next" ${page === pages ? 'disabled' : ''}>Successiva</button></div>` : '';
   if (filtered.length) document.getElementById('pagination').insertAdjacentHTML('beforeend', pageJump('bottom'));
   document.querySelectorAll('.page-jump').forEach(form => form.addEventListener('submit', event => {
