@@ -59,6 +59,7 @@ summary.record-header:hover{background:var(--selected)}
 .record-toggle::before{content:'+'}
 .record[open]>.record-header .record-toggle::before{content:'−'}
 @media(max-width:700px){summary.record-header{flex-wrap:wrap;gap:8px 12px}.record-summary-text{flex-basis:calc(100% - 32px)}.record-header>.record-toggle{order:1}.record-header>.record-summary-type{order:2;max-width:100%;text-align:left}}
+.profile-actions{margin:-16px 0 24px}.profile-actions button{color:var(--purple);background:var(--paper);font-size:14px}
 </style>
 </head>
 <body>
@@ -150,6 +151,13 @@ const labels = {
 const escape = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const countLabel = count => `${number.format(count)} record`;
 
+function openRandomProfile(excludedName) {
+  const candidates = people.filter(person => person.name !== excludedName);
+  if (!candidates.length) return;
+  const person = candidates[Math.floor(Math.random() * candidates.length)];
+  location.hash = `#persona/${encodeURIComponent(person.name)}`;
+}
+
 function renderHome() {
   document.title = 'ArchivioCV · Persone e percorsi';
   app.innerHTML = `
@@ -186,10 +194,8 @@ function renderHome() {
     renderResults(); document.getElementById('search').focus();
   });
   document.getElementById('feeling-lucky').addEventListener('click', () => {
-    if (!people.length) return;
-    const person = people[Math.floor(Math.random() * people.length)];
     listScroll = window.scrollY;
-    location.hash = `#persona/${encodeURIComponent(person.name)}`;
+    openRandomProfile();
   });
   document.querySelectorAll('[data-letter]').forEach(button => button.addEventListener('click', () => {
     if (button.dataset.filter === 'surname') surnameInitial = button.dataset.letter;
@@ -274,11 +280,13 @@ function renderDetail(name) {
   }
   document.title = `${person.name} · ArchivioCV`;
   app.innerHTML = `<nav class="breadcrumb" aria-label="Percorso"><a href="#">Tutte le persone</a><span aria-hidden="true">/</span><span>Scheda personale</span></nav>
+    <div class="profile-actions"><button id="profile-feeling-lucky" type="button" title="Apri un altro profilo casuale dall’intero archivio" ${people.length < 2 ? 'disabled' : ''}>Mi sento fortunato</button></div>
     <section class="detail-intro"><p class="eyebrow">SCHEDA PERSONALE</p><h1>${escape(person.name)}</h1><p>${countLabel(person.records.length)} associati a questa persona. Tutti i campi sono riportati come nel CSV originale.</p></section>
     ${renderPDFs(person)}
     <div class="detail-section-heading"><h2>Dati del curriculum</h2><span>${headers.length} campi per record</span></div>
     ${person.records.map((record, index) => `<details class="record" ${person.records.length === 1 ? 'open' : ''}><summary class="record-header"><div class="record-summary-text"><h3>Record ${index + 1}</h3><span class="record-summary-context">${escape([record.field_of_study, record.university].filter(Boolean).join(' · '))}</span></div><span class="record-summary-type">${escape(record.degree_type || 'Titolo non specificato')}</span><span class="record-toggle" aria-hidden="true"></span></summary><dl class="fields">${headers.map(key => `<div class="field ${['evidence', 'filename', 'source_files'].includes(key) ? 'wide' : ''}"><dt>${escape(labels[key] || key)}<span class="field-key">${escape(key)}</span></dt><dd class="${record[key] ? '' : 'missing'}">${renderSourceValue(record, key)}</dd></div>`).join('')}</dl></details>`).join('')}
     <a class="back-link" href="#">Torna all’elenco delle persone</a>`;
+  document.getElementById('profile-feeling-lucky').addEventListener('click', () => openRandomProfile(person.name));
 }
 
 function route(focus = false) {

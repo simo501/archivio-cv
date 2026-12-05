@@ -12,7 +12,7 @@ test('profile lists distinct PDFs, links source filenames, and leaves unmatched 
   ];
   const nodes = new Map();
   const getElementById = id => {
-    if (!nodes.has(id)) nodes.set(id, { innerHTML: '', textContent: '', setAttribute() {} });
+    if (!nodes.has(id)) nodes.set(id, { innerHTML: '', textContent: '', setAttribute() {}, addEventListener() {} });
     return nodes.get(id);
   };
   getElementById('archive-data').textContent = JSON.stringify({ headers, rows, pdfs: {

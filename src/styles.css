@@ -21,3 +21,4 @@ summary.record-header:hover{background:var(--selected)}
 .record-toggle::before{content:'+'}
 .record[open]>.record-header .record-toggle::before{content:'−'}
 @media(max-width:700px){summary.record-header{flex-wrap:wrap;gap:8px 12px}.record-summary-text{flex-basis:calc(100% - 32px)}.record-header>.record-toggle{order:1}.record-header>.record-summary-type{order:2;max-width:100%;text-align:left}}
+.profile-actions{margin:-16px 0 24px}.profile-actions button{color:var(--purple);background:var(--paper);font-size:14px}

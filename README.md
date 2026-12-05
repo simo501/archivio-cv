@@ -8,7 +8,7 @@ Open `index.html` in your browser. Everything is included in that file, so it wo
 
 The home page shows how many people and records are in the current dataset. You can search by first name or surname, with or without accents. Separate A–Z filters let you choose the initial of the name and surname. Choose “Tutte” in either row to clear that filter. Both filters and search work together.
 
-For a random profile, click “Mi sento fortunato” beside the search bar. It picks a person from the full archive, regardless of the current search or letter filters.
+For a random profile, click “Mi sento fortunato” beside the search bar or below the breadcrumb on a profile page. It picks a person from the full archive, regardless of the current search or letter filters. From a profile, it always picks someone else, so you can keep reviewing the dataset without going back to the list.
 
 The list shows 50 people at a time. Use “Vai a pagina” above or below the list to jump straight to a page. Each person's page includes the fields from their CSV rows, including fields with no value. The retired `pdf_diversi` indicator is hidden; all source files and their PDF links are still shown. Going back to the list keeps your search, initial filter, page, and position.
 
