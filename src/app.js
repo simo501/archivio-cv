@@ -2,6 +2,7 @@ const PAGE_SIZE = 50;
 const app = document.getElementById('app');
 const number = new Intl.NumberFormat('it-IT');
 let people = [], headers = [], recordCount = 0;
+let pdfLinks = new Map();
 let query = '', initial = '', surnameInitial = '', page = 1, listScroll = 0;
 
 const labels = {
@@ -103,6 +104,25 @@ function renderResults() {
   document.querySelectorAll('.person-row').forEach(link => link.addEventListener('click', () => { listScroll = window.scrollY; }));
 }
 
+function renderSourceValue(record, key) {
+  const value = record[key];
+  if (!value) return 'Non presente nel CSV';
+  if (!['filename', 'source_files'].includes(key)) return escape(value);
+  return value.split(/(\s*\|\s*)/).map(part => {
+    const url = pdfLinks.get(part.trim());
+    return url ? `<a href="${escape(url)}" target="_blank" rel="noopener noreferrer" title="Apri il PDF originale in una nuova scheda">${escape(part)}</a>` : escape(part);
+  }).join('');
+}
+
+function renderPDFs(person) {
+  const filenames = [...new Set(person.records.flatMap(sourceFilenames))];
+  const documents = filenames.filter(filename => pdfLinks.has(filename));
+  const missing = filenames.length - documents.length;
+  return `<section class="pdf-section" aria-labelledby="pdf-title"><div class="detail-section-heading"><h2 id="pdf-title">Curriculum vitae originali</h2><span>${documents.length} PDF</span></div>
+    ${documents.length ? `<p class="pdf-hint">Apri il curriculum originale in una nuova scheda.</p><ul class="pdf-list">${documents.map(filename => `<li><a href="${escape(pdfLinks.get(filename))}" target="_blank" rel="noopener noreferrer">${escape(filename.replace(/\.txt$/i, '.pdf'))}</a><span>PDF</span></li>`).join('')}</ul>` : '<p class="pdf-hint">Nessun link PDF disponibile per questi file di origine.</p>'}
+    ${missing && documents.length ? `<p class="pdf-hint">${missing} ${missing === 1 ? 'file di origine senza link PDF disponibile' : 'file di origine senza link PDF disponibili'}.</p>` : ''}</section>`;
+}
+
 function renderDetail(name) {
   const person = people.find(person => person.name === name);
   if (!person) {
@@ -112,8 +132,9 @@ function renderDetail(name) {
   document.title = `${person.name} · ArchivioCV`;
   app.innerHTML = `<nav class="breadcrumb" aria-label="Percorso"><a href="#">Tutte le persone</a><span aria-hidden="true">/</span><span>Scheda personale</span></nav>
     <section class="detail-intro"><p class="eyebrow">SCHEDA PERSONALE</p><h1>${escape(person.name)}</h1><p>${countLabel(person.records.length)} associati a questa persona. Tutti i campi sono riportati come nel CSV originale.</p></section>
+    ${renderPDFs(person)}
     <div class="detail-section-heading"><h2>Dati del curriculum</h2><span>${headers.length} campi per record</span></div>
-    ${person.records.map((record, index) => `<article class="record" aria-labelledby="record-${index}"><header class="record-header"><h3 id="record-${index}">Record ${index + 1}</h3><span>${escape(record.degree_type || 'Titolo non specificato')}</span></header><dl class="fields">${headers.map(key => `<div class="field ${['evidence', 'filename', 'source_files'].includes(key) ? 'wide' : ''}"><dt>${escape(labels[key] || key)}<span class="field-key">${escape(key)}</span></dt><dd class="${record[key] ? '' : 'missing'}">${record[key] ? escape(record[key]) : 'Non presente nel CSV'}</dd></div>`).join('')}</dl></article>`).join('')}
+    ${person.records.map((record, index) => `<article class="record" aria-labelledby="record-${index}"><header class="record-header"><h3 id="record-${index}">Record ${index + 1}</h3><span>${escape(record.degree_type || 'Titolo non specificato')}</span></header><dl class="fields">${headers.map(key => `<div class="field ${['evidence', 'filename', 'source_files'].includes(key) ? 'wide' : ''}"><dt>${escape(labels[key] || key)}<span class="field-key">${escape(key)}</span></dt><dd class="${record[key] ? '' : 'missing'}">${renderSourceValue(record, key)}</dd></div>`).join('')}</dl></article>`).join('')}
     <a class="back-link" href="#">Torna all’elenco delle persone</a>`;
 }
 
@@ -130,6 +151,11 @@ function load() {
   app.setAttribute('aria-busy', 'true');
   try {
     const data = JSON.parse(document.getElementById('archive-data').textContent);
+    pdfLinks = new Map(data.pdfs.paths.map(path => {
+      const url = data.pdfs.base + path;
+      const filename = decodeURIComponent(new URL(url).pathname.split('/').pop()).replace(/\.pdf$/i, '.txt');
+      return [filename, url];
+    }));
     headers = data.headers;
     const records = data.rows.map(row => Object.fromEntries(headers.map((header, index) => [header, row[index]])));
     recordCount = records.length; people = groupPeople(records);

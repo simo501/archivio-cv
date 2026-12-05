@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
-import { parseCSV, groupPeople, normalize, inferSurname } from './data.js';
+import { parseCSV, groupPeople, normalize, inferSurname } from '../src/data.js';
 
 test('surname inference handles multiple given names, particles, apostrophes and accents', () => {
   assert.equal(inferSurname('Anna Maria Rossi'), 'Rossi');
@@ -23,9 +23,10 @@ test('CSV preserves quoted punctuation, multiline evidence, Unicode and empty fi
 });
 
 test('every source record and field is retained when grouping the actual archive', async () => {
-  const csvFiles = (await readdir(new URL('.', import.meta.url))).filter(file => file.toLowerCase().endsWith('.csv'));
-  assert.equal(csvFiles.length, 1, 'Keep exactly one CSV file in the project folder.');
-  const csv = await readFile(new URL(csvFiles[0], import.meta.url), 'utf8');
+  const dataDirectory = new URL('../data/', import.meta.url);
+  const csvFiles = (await readdir(dataDirectory)).filter(file => file.toLowerCase().endsWith('.csv'));
+  assert.equal(csvFiles.length, 1, 'Keep exactly one CSV file in data/.');
+  const csv = await readFile(new URL(csvFiles[0], dataDirectory), 'utf8');
   const { headers, records } = parseCSV(csv);
   const people = groupPeople(records);
   assert.ok(headers.includes('persona'));

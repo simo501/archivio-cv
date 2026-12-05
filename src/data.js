@@ -32,6 +32,10 @@ export function normalize(value) {
   return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('it').trim();
 }
 
+export function sourceFilenames(record) {
+  return [...new Set([record.filename || '', record.source_files || ''].flatMap(value => value.split('|')).map(value => value.trim()).filter(Boolean))];
+}
+
 // The CSV has full names only. Use the final word and adjacent surname particles.
 // Other compound surnames cannot be identified reliably without separate fields.
 export function inferSurname(fullName) {
