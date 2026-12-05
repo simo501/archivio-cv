@@ -12,6 +12,8 @@ For a random profile, click “Mi sento fortunato” beside the search bar. It p
 
 The list shows 50 people at a time. Use “Vai a pagina” above or below the list to jump straight to a page. Each person's page includes the fields from their CSV rows, including fields with no value. The retired `pdf_diversi` indicator is hidden; all source files and their PDF links are still shown. Going back to the list keeps your search, initial filter, page, and position.
 
+Profiles with multiple records start with the record details closed. Click a record heading to open or close it; its subject and institution stay visible in the summary. A profile with just one record shows the details immediately.
+
 Each profile also lists its original curriculum PDFs. Click a PDF or a linked source filename to open the original document in a new tab. Multiple source files are listed separately, without repeating the same document for every qualification.
 
 The light and dark themes follow your system settings until you choose one yourself. The visual style is described in [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md).

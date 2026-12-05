@@ -45,6 +45,20 @@
 .filter-hint{margin:8px 0 0;color:var(--muted);font-size:14px}.list-heading>span{white-space:normal;text-align:right}
 .pdf-hint{margin:12px 0;color:var(--muted);font-size:14px}.pdf-list{list-style:none;padding:0;margin:0;border-top:1px solid var(--line)}.pdf-list li{display:flex;align-items:center;gap:16px;justify-content:space-between;border-bottom:1px solid var(--line);padding:12px 16px}.pdf-list li:hover{background:var(--selected)}.pdf-list a{display:flex;align-items:center;min-height:44px;overflow-wrap:anywhere;min-width:0}.pdf-list span{font-size:12px;color:var(--muted);flex-shrink:0}
 .search-actions{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-top:12px}.search-panel .search-actions p{margin:0}.search-actions button{color:var(--purple);background:var(--paper);font-size:14px}
+
+/* Native disclosures keep long profiles compact and work with keyboard input. */
+.record{margin:12px 0}
+summary.record-header{cursor:pointer;list-style:none;min-height:64px}
+summary.record-header::-webkit-details-marker{display:none}
+summary.record-header:hover{background:var(--selected)}
+.record:not([open])>.record-header{border-bottom:0}
+.record-summary-text{flex:1;min-width:0}
+.record-summary-context{display:block;color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+.record-header>.record-summary-type{max-width:35%;font-size:12px}
+.record-header>.record-toggle{flex:0 0 20px;max-width:none;color:var(--purple);font-size:24px;text-align:center;line-height:1}
+.record-toggle::before{content:'+'}
+.record[open]>.record-header .record-toggle::before{content:'−'}
+@media(max-width:700px){summary.record-header{flex-wrap:wrap;gap:8px 12px}.record-summary-text{flex-basis:calc(100% - 32px)}.record-header>.record-toggle{order:1}.record-header>.record-summary-type{order:2;max-width:100%;text-align:left}}
 </style>
 </head>
 <body>
@@ -263,7 +277,7 @@ function renderDetail(name) {
     <section class="detail-intro"><p class="eyebrow">SCHEDA PERSONALE</p><h1>${escape(person.name)}</h1><p>${countLabel(person.records.length)} associati a questa persona. Tutti i campi sono riportati come nel CSV originale.</p></section>
     ${renderPDFs(person)}
     <div class="detail-section-heading"><h2>Dati del curriculum</h2><span>${headers.length} campi per record</span></div>
-    ${person.records.map((record, index) => `<article class="record" aria-labelledby="record-${index}"><header class="record-header"><h3 id="record-${index}">Record ${index + 1}</h3><span>${escape(record.degree_type || 'Titolo non specificato')}</span></header><dl class="fields">${headers.map(key => `<div class="field ${['evidence', 'filename', 'source_files'].includes(key) ? 'wide' : ''}"><dt>${escape(labels[key] || key)}<span class="field-key">${escape(key)}</span></dt><dd class="${record[key] ? '' : 'missing'}">${renderSourceValue(record, key)}</dd></div>`).join('')}</dl></article>`).join('')}
+    ${person.records.map((record, index) => `<details class="record" ${person.records.length === 1 ? 'open' : ''}><summary class="record-header"><div class="record-summary-text"><h3>Record ${index + 1}</h3><span class="record-summary-context">${escape([record.field_of_study, record.university].filter(Boolean).join(' · '))}</span></div><span class="record-summary-type">${escape(record.degree_type || 'Titolo non specificato')}</span><span class="record-toggle" aria-hidden="true"></span></summary><dl class="fields">${headers.map(key => `<div class="field ${['evidence', 'filename', 'source_files'].includes(key) ? 'wide' : ''}"><dt>${escape(labels[key] || key)}<span class="field-key">${escape(key)}</span></dt><dd class="${record[key] ? '' : 'missing'}">${renderSourceValue(record, key)}</dd></div>`).join('')}</dl></details>`).join('')}
     <a class="back-link" href="#">Torna all’elenco delle persone</a>`;
 }
 
