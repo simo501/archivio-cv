@@ -3,15 +3,15 @@ export function pdfSourceFilename(url) {
   return decodeURIComponent(new URL(url).pathname.split('/').pop()).replace(/\.pdf$/i, '.txt');
 }
 
-export function indexPDFLinks(text) {
+export function indexPDFLinks(text, source = 'cv_links.txt') {
   const index = new Map();
   for (const [line, value] of text.replace(/^\uFEFF/, '').split(/\r?\n/).entries()) {
     const link = value.trim();
     if (!link) continue;
     let url;
-    try { url = new URL(link); } catch { throw new Error(`Invalid PDF URL on cv_links.txt line ${line + 1}.`); }
+    try { url = new URL(link); } catch { throw new Error(`Invalid PDF URL on ${source} line ${line + 1}.`); }
     if (!['http:', 'https:'].includes(url.protocol) || !/\.pdf$/i.test(url.pathname)) {
-      throw new Error(`Expected an HTTP(S) PDF URL on cv_links.txt line ${line + 1}.`);
+      throw new Error(`Expected an HTTP(S) PDF URL on ${source} line ${line + 1}.`);
     }
     const filename = pdfSourceFilename(url.href);
     if (index.has(filename) && index.get(filename) !== url.href) {

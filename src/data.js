@@ -21,7 +21,7 @@ export function parseCSV(text) {
   row.push(field);
   if (row.some(value => value !== '')) rows.push(row);
   const headers = rows.shift();
-  if (!headers?.includes('persona')) throw new Error('Colonna persona non trovata.');
+  if (!headers?.includes('persona') && !headers?.includes('filename')) throw new Error('Colonna persona o filename non trovata.');
   return { headers, records: rows.map(values => {
     if (values.length !== headers.length) throw new Error('Numero di colonne CSV non valido.');
     return Object.fromEntries(headers.map((header, i) => [header, values[i]]));
@@ -34,6 +34,14 @@ export function normalize(value) {
 
 export function sourceFilenames(record) {
   return [...new Set([record.filename || '', record.source_files || ''].flatMap(value => value.split('|')).map(value => value.trim()).filter(Boolean))];
+}
+
+export function personName(record) {
+  if (record.persona?.trim()) return record.persona;
+  const filename = record.filename?.trim().split('/').pop() || '';
+  const match = filename.match(/^(?:\d+_)+(.+)_\d{8}_cv\.(?:txt|pdf)$/i);
+  if (!match) throw new Error(`Impossibile ricavare il nome dal file: ${filename || '(vuoto)'}`);
+  return match[1].split('_').filter(Boolean).map(word => word.charAt(0).toLocaleUpperCase('it') + word.slice(1)).join(' ');
 }
 
 // The CSV has full names only. Use the final word and adjacent surname particles.
@@ -50,7 +58,7 @@ export function inferSurname(fullName) {
 export function groupPeople(records) {
   const groups = new Map();
   for (const record of records) {
-    const name = record.persona;
+    const name = personName(record);
     if (!groups.has(name)) groups.set(name, { name, records: [], search: normalize(name), surname: normalize(inferSurname(name)) });
     groups.get(name).records.push(record);
   }

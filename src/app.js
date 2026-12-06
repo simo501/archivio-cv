@@ -10,6 +10,9 @@ const labels = {
   university: 'Istituto / Università', degree_type: 'Tipo di titolo',
   field_of_study: 'Ambito di studio', graduation_year: 'Anno di conseguimento',
   status: 'Stato', evidence: 'Evidenza nel CV', source_files: 'File di origine',
+  institution_raw: 'Istituto nel CV', study_city: 'Città di studio',
+  institution_resolution: 'Identificazione dell’istituto', institution_evidence: 'Evidenza sull’istituto',
+  graduation_grade: 'Voto di conseguimento', grade_evidence: 'Evidenza sul voto',
 };
 const escape = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const countLabel = count => `${number.format(count)} record`;
@@ -169,7 +172,7 @@ function renderDetail(name) {
     <section class="detail-intro"><p class="eyebrow">SCHEDA PERSONALE</p><h1>${escape(person.name)}</h1><p>${countLabel(person.records.length)} associati a questa persona. Tutti i campi sono riportati come nel CSV originale.</p></section>
     ${renderPDFs(person)}
     <div class="detail-section-heading"><h2>Dati del curriculum</h2><span>${headers.length} campi per record</span></div>
-    ${person.records.map((record, index) => `<details class="record" ${person.records.length === 1 ? 'open' : ''}><summary class="record-header"><div class="record-summary-text"><h3>Record ${index + 1}</h3><span class="record-summary-context">${escape([record.field_of_study, record.university].filter(Boolean).join(' · '))}</span></div><span class="record-summary-type">${escape(record.degree_type || 'Titolo non specificato')}</span><span class="record-toggle" aria-hidden="true"></span></summary><dl class="fields">${headers.map(key => `<div class="field ${['evidence', 'filename', 'source_files'].includes(key) ? 'wide' : ''}"><dt>${escape(labels[key] || key)}<span class="field-key">${escape(key)}</span></dt><dd class="${record[key] ? '' : 'missing'}">${renderSourceValue(record, key)}</dd></div>`).join('')}</dl></details>`).join('')}
+    ${person.records.map((record, index) => `<details class="record" ${person.records.length === 1 ? 'open' : ''}><summary class="record-header"><div class="record-summary-text"><h3>Record ${index + 1}</h3><span class="record-summary-context">${escape([record.field_of_study, record.university || record.institution_raw, record.study_city].filter(Boolean).join(' · '))}</span></div><span class="record-summary-type">${escape(record.degree_type || 'Titolo non specificato')}</span><span class="record-toggle" aria-hidden="true"></span></summary><dl class="fields">${headers.map(key => `<div class="field ${['evidence', 'institution_evidence', 'grade_evidence', 'filename', 'source_files'].includes(key) ? 'wide' : ''}"><dt>${escape(labels[key] || key)}<span class="field-key">${escape(key)}</span></dt><dd class="${record[key] ? '' : 'missing'}">${renderSourceValue(record, key)}</dd></div>`).join('')}</dl></details>`).join('')}
     <a class="back-link" href="#">Torna all’elenco delle persone</a>`;
   document.getElementById('profile-feeling-lucky').addEventListener('click', () => openRandomProfile(person.name));
 }
@@ -183,10 +186,17 @@ function route(focus = false) {
   if (focus) document.getElementById('main').focus({ preventScroll: true });
 }
 
-function load() {
+async function load() {
   app.setAttribute('aria-busy', 'true');
   try {
-    const data = JSON.parse(document.getElementById('archive-data').textContent);
+    if (typeof DecompressionStream !== 'function') {
+      app.innerHTML = '<div class="empty-state"><h1>Browser da aggiornare</h1><p>Per aprire questo archivio serve un browser aggiornato che supporti i dati compressi.</p></div>';
+      return;
+    }
+    const encoded = document.getElementById('archive-data').textContent.trim();
+    const compressed = Uint8Array.from(atob(encoded), character => character.charCodeAt(0));
+    const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'));
+    const data = await new Response(stream).json();
     pdfLinks = new Map(data.pdfs.paths.map(path => {
       const url = data.pdfs.base + path;
       const filename = decodeURIComponent(new URL(url).pathname.split('/').pop()).replace(/\.pdf$/i, '.txt');

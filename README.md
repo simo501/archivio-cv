@@ -4,7 +4,7 @@ ArchivioCV is a small web app for browsing the education records extracted from 
 
 ## Using it
 
-Open `index.html` in your browser. Everything is included in that file, so it works offline and doesn't need a server or any installation. To put it on a static hosting service, upload the same file.
+Open `index.html` in an up-to-date browser. Everything is included in that file, so it works offline and doesn't need a server or any installation. To put it on a static hosting service, upload the same file. The embedded data is gzip-compressed; the browser decompresses it locally using the native `DecompressionStream` API. Older browsers without this API display an update message.
 
 The home page shows how many people and records are in the current dataset. You can search by first name or surname, with or without accents. Separate A–Z filters let you choose the initial of the name and surname. Choose “Tutte” in either row to clear that filter. Both filters and search work together.
 
@@ -26,11 +26,13 @@ The workflow in `.github/workflows/pages.yml` tests, rebuilds, and publishes the
 
 After that, replace the CSV and commit it to `main`, either from your computer or through GitHub's file editor. The workflow embeds the latest data and publishes just the generated `index.html`. You don't need to rebuild it by hand or commit an updated HTML file for GitHub Pages. If the checks fail, the previous deployment stays online. You can see progress and errors in the repository's Actions tab.
 
-Keep the PDF URL list in `data/cv_links.txt`, one URL per line. The build matches the full PDF filename to the CSV's `.txt` filename, including its numeric IDs, using both `filename` and the pipe-separated `source_files` field. Matching is exact; it doesn't guess based on a person's name. Update this list when adding CVs and commit it alongside the CSV. Missing matches are reported during the build and shown without a link; conflicting URLs for the same source filename stop the build.
+Keep one PDF URL list in `data/`, with a filename matching `cv_links*.txt` and one URL per line. The current list is `data/cv_links_all_sections.txt`. The build matches the full PDF filename to the CSV's `.txt` filename, including its numeric IDs, using both `filename` and the pipe-separated `source_files` field. Matching is exact; it doesn't guess based on a person's name. Update this list when adding CVs and commit it alongside the CSV. Missing matches are reported during the build and shown without a link; conflicting URLs for the same source filename stop the build.
 
-Keep exactly one CSV file in `data/`. Its filename can change, but it must have a `persona` column. Other columns are included automatically, and row counts can change without updating the tests.
+Keep exactly one CSV file in `data/`. Its filename can change. It must include either `persona`, or a `filename` from which the candidate's name can be read. Other columns are included automatically, and row counts can change without updating the tests.
 
-The current dataset is `data/cv_con_licei_master_filtrato.csv`. Previous versions are kept in `data/archive/` and aren't included in the build. When `source_files` is absent, PDF links are matched using `filename`; all distinct files across a person's records are still listed.
+The current dataset is `data/education_gpt6_luna_all.csv`. Previous versions are kept in `data/archive/` and aren't included in the build. When `source_files` is absent, PDF links are matched using `filename`; all distinct files across a person's records are still listed.
+
+The current schema adds `institution_raw`, `study_city`, `institution_resolution`, `institution_evidence`, `graduation_grade`, and `grade_evidence`. The profile shows these with Italian labels. Evidence fields use the full row width to keep longer excerpts readable. CSV values, including resolution and status codes, are displayed unchanged for dataset review.
 
 ### Building locally
 
@@ -40,7 +42,7 @@ To update your local standalone copy after changing the CSV or interface, run th
 npm run build
 ```
 
-There are no packages to install. The build reads the CSV and puts the data, CSS, and JavaScript into `index.html`. Column names are stored once, with each record stored as an array of values, to keep the embedded data smaller. The browser restores the fields when opening the page. All original values are preserved.
+There are no packages to install. The build reads the CSV and puts the data, CSS, and JavaScript into `index.html`. Column names are stored once, with each record stored as an array of values. The data and PDF link index are then compressed with gzip and embedded as Base64. The browser decompresses the data and restores the fields when opening the page. All original values are preserved, including Unicode, empty values, and multiline excerpts. This runs automatically in GitHub Actions whenever the source changes.
 
 Only PDF links referenced by the CSV are embedded, and their shared URL prefix is stored once. The PDFs themselves aren't downloaded or embedded.
 
@@ -61,7 +63,7 @@ The project is organized like this:
 │   └── pdf-links.js           # Validates and matches PDF links
 ├── data/
 │   ├── *.csv                  # Source dataset (exactly one)
-│   ├── cv_links.txt           # Original PDF URLs
+│   ├── cv_links*.txt          # Original PDF URLs (exactly one list)
 │   └── archive/               # Previous datasets, excluded from the build
 ├── tests/                     # Data, build, PDF, and rendering checks
 ├── .github/workflows/         # Automatic GitHub Pages deployment
@@ -74,7 +76,9 @@ Edit these files rather than `index.html`, which is overwritten by the build. Ru
 
 ## About the data
 
-Records are grouped by the exact value of the `persona` column. The CSV has no unique person identifier, so two people with the same name will appear under one entry. Field values are shown as they appear in the source; the app doesn't verify the qualifications or infer missing information.
+When `persona` is present, records are grouped by its exact value. Otherwise, the app extracts a display name from `filename`: it removes the leading numeric IDs and trailing election date and CV extension, then replaces underscores with spaces. Both two-ID and three-ID filenames are supported. This does not add a column or change any source values. Filenames don't always retain accents or apostrophes, so inferred display names can lose those distinctions. The build rejects filenames it cannot interpret when there is no explicit person name.
+
+The CSV has no unique person identifier, so two people with the same display name appear under one entry. Field values are shown as they appear in the source; the app doesn't verify qualifications or fill in missing education information. PDF matching still uses the complete filename and IDs, not the inferred name. If a new source has no URL in the link list, the profile reports that the link is unavailable.
 
 There is no separate surname column. The surname filter uses the last word of the full name, keeping preceding particles such as “Di”, “De”, and “Del”. This handles names like “Anna Maria Rossi” and “Aldo Di Bacco”, but other compound surnames may be indexed under their last word. The displayed names and CSV values are unchanged.
 

@@ -1,7 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
-import { parseCSV, groupPeople, normalize, inferSurname } from '../src/data.js';
+import { parseCSV, groupPeople, normalize, inferSurname, personName } from '../src/data.js';
+
+test('names come from persona when present or from filenames with two or three numeric IDs', () => {
+  assert.equal(personName({ filename: '10001_418923_1352295_paolo_furgoni_25092022_cv.txt' }), 'Paolo Furgoni');
+  assert.equal(personName({ filename: '15950_1354051_carolina_de_leo_25092022_cv.txt' }), 'Carolina De Leo');
+  assert.equal(personName({ filename: '16145_1352895_sonia_sigurta__25092022_cv.txt' }), 'Sonia Sigurta');
+  assert.equal(personName({ persona: 'Sonia Sigurtà', filename: '16145_1352895_sonia_sigurta__25092022_cv.txt' }), 'Sonia Sigurtà');
+  assert.throws(() => personName({ filename: 'unrecognized.txt' }), /Impossibile ricavare/);
+  const records = [
+    { filename: '1_2_3_paolo_furgoni_25092022_cv.txt' },
+    { filename: '4_5_paolo_furgoni_25092022_cv.txt' },
+  ];
+  const people = groupPeople(records);
+  assert.equal(people.length, 1);
+  assert.equal(people[0].name, 'Paolo Furgoni');
+  assert.deepEqual(people[0].records, records);
+  assert.ok(records.every(record => !('persona' in record)), 'Inferred names must not alter source records.');
+});
 
 test('surname inference handles multiple given names, particles, apostrophes and accents', () => {
   assert.equal(inferSurname('Anna Maria Rossi'), 'Rossi');
@@ -29,13 +46,13 @@ test('every source record and field is retained when grouping the actual archive
   const csv = await readFile(new URL(csvFiles[0], dataDirectory), 'utf8');
   const { headers, records } = parseCSV(csv);
   const people = groupPeople(records);
-  assert.ok(headers.includes('persona'));
+  assert.ok(headers.includes('persona') || headers.includes('filename'));
   assert.ok(records.length > 0);
-  assert.equal(people.length, new Set(records.map(record => record.persona)).size);
+  assert.equal(people.length, new Set(records.map(personName)).size);
   assert.equal(people.reduce((sum, person) => sum + person.records.length, 0), records.length);
   assert.equal(new Set(people.flatMap(person => person.records)).size, records.length);
   for (const person of people) {
-    assert.ok(person.records.every(record => record.persona === person.name));
+    assert.ok(person.records.every(record => personName(record) === person.name));
     assert.ok(person.records.every(record => Object.keys(record).length === headers.length));
   }
 });
