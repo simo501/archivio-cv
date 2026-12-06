@@ -3,7 +3,7 @@ const app = document.getElementById('app');
 const number = new Intl.NumberFormat('it-IT');
 let people = [], headers = [], recordCount = 0;
 let pdfLinks = new Map();
-let query = '', initial = '', surnameInitial = '', page = 1, listScroll = 0;
+let query = '', initial = '', surnameInitial = '', recordFilter = '', page = 1, listScroll = 0;
 
 const labels = {
   persona: 'Persona', filename: 'Nome del file',
@@ -16,6 +16,11 @@ const labels = {
 };
 const escape = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const countLabel = count => `${number.format(count)} record`;
+
+function matchesRecordCount(person, filter = recordFilter) {
+  const count = person.educationRecords.length;
+  return filter === '' || (filter === '5+' ? count >= 5 : count === Number(filter));
+}
 
 function openRandomProfile(excludedName) {
   const candidates = people.filter(person => person.name !== excludedName);
@@ -39,7 +44,9 @@ function renderHome() {
       <div class="search-actions"><p id="search-hint">Seleziona un nome per consultare la scheda completa.</p>
       <button id="feeling-lucky" type="button" title="Apri un profilo casuale dall’intero archivio" ${people.length ? '' : 'disabled'}>Mi sento fortunato</button></div></div>
       <div class="list-heading"><h2>Indice delle persone</h2><span id="result-count" role="status" aria-live="polite"></span></div>
-      <div class="directory-tools"><div class="letter-filter" role="group" aria-label="Filtra per iniziale del nome">
+      <div class="directory-tools"><div class="record-filter" role="group" aria-label="Filtra per numero di record di studio">
+      <span class="filter-label">Numero di record</span><div class="letter-buttons">${['', '0', '1', '2', '3', '4', '5+'].map(value => `<button type="button" data-record-count="${value}" aria-pressed="${recordFilter === value}">${value === '' ? 'Tutti' : value === '5+' ? '5 o più' : value}</button>`).join('')}</div></div>
+      <div class="letter-filter" role="group" aria-label="Filtra per iniziale del nome">
       <span class="filter-label">Iniziale del nome</span><div class="letter-buttons">${['', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(letter => `<button type="button" data-filter="name" data-letter="${letter}" aria-pressed="${initial === letter}">${letter || 'Tutte'}</button>`).join('')}</div></div>
       <div class="letter-filter" role="group" aria-label="Filtra per iniziale del cognome" aria-describedby="surname-hint">
       <span class="filter-label">Iniziale del cognome</span><div class="letter-buttons">${['', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(letter => `<button type="button" data-filter="surname" data-letter="${letter}" aria-pressed="${surnameInitial === letter}">${letter || 'Tutte'}</button>`).join('')}</div>
@@ -63,6 +70,11 @@ function renderHome() {
     listScroll = window.scrollY;
     openRandomProfile();
   });
+  document.querySelectorAll('[data-record-count]').forEach(button => button.addEventListener('click', () => {
+    recordFilter = button.dataset.recordCount;
+    page = 1;
+    renderResults();
+  }));
   document.querySelectorAll('[data-letter]').forEach(button => button.addEventListener('click', () => {
     if (button.dataset.filter === 'surname') surnameInitial = button.dataset.letter;
     else initial = button.dataset.letter;
@@ -82,24 +94,31 @@ function goToPage(nextPage) {
 function renderResults({ keepSlider = false } = {}) {
   const terms = normalize(query).split(/\s+/).filter(Boolean);
   const searchResults = people.filter(person => terms.every(term => person.search.includes(term)));
+  const countResults = searchResults.filter(person => matchesRecordCount(person));
   const matchesName = person => !initial || person.search.startsWith(initial.toLowerCase());
   const matchesSurname = person => !surnameInitial || person.surname.startsWith(surnameInitial.toLowerCase());
-  const filtered = searchResults.filter(person => matchesName(person) && matchesSurname(person));
+  const filtered = countResults.filter(person => matchesName(person) && matchesSurname(person));
   document.querySelectorAll('[data-letter]').forEach(button => {
     const letter = button.dataset.letter;
     const isSurname = button.dataset.filter === 'surname';
     const active = isSurname ? surnameInitial : initial;
-    const available = searchResults.filter(isSurname ? matchesName : matchesSurname);
+    const available = countResults.filter(isSurname ? matchesName : matchesSurname);
     button.setAttribute('aria-pressed', String(letter === active));
     button.disabled = !!letter && letter !== active && !available.some(person => (isSurname ? person.surname : person.search).startsWith(letter.toLowerCase()));
+  });
+  const countOptions = searchResults.filter(person => matchesName(person) && matchesSurname(person));
+  document.querySelectorAll('[data-record-count]').forEach(button => {
+    const value = button.dataset.recordCount;
+    button.setAttribute('aria-pressed', String(recordFilter === value));
+    button.disabled = value !== '' && value !== recordFilter && !countOptions.some(person => matchesRecordCount(person, value));
   });
   const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   page = Math.min(page, pages);
   const start = (page - 1) * PAGE_SIZE;
-  document.getElementById('result-count').textContent = `${number.format(filtered.length)} ${filtered.length === 1 ? 'persona' : 'persone'}${query ? (filtered.length === 1 ? ' trovata' : ' trovate') : ''}${initial ? ` · Nome: ${initial}` : ''}${surnameInitial ? ` · Cognome: ${surnameInitial}` : ''}`;
+  document.getElementById('result-count').textContent = `${number.format(filtered.length)} ${filtered.length === 1 ? 'persona' : 'persone'}${query ? (filtered.length === 1 ? ' trovata' : ' trovate') : ''}${initial ? ` · Nome: ${initial}` : ''}${surnameInitial ? ` · Cognome: ${surnameInitial}` : ''}${recordFilter !== '' ? ` · Record: ${recordFilter === '5+' ? '5 o più' : recordFilter}` : ''}`;
   document.getElementById('results').innerHTML = filtered.length
     ? `<ul class="people-list">${filtered.slice(start, start + PAGE_SIZE).map(person => `<li><a class="person-row" href="#persona/${encodeURIComponent(person.name)}"><span class="person-name">${escape(person.name)}</span><span class="record-count">${countLabel(person.educationRecords.length)}</span></a></li>`).join('')}</ul>`
-    : `<div class="empty-state"><h3>Nessuna persona trovata</h3><p>Prova con un altro nome, cancella la ricerca o seleziona “Tutte” tra le iniziali.</p></div>`;
+    : `<div class="empty-state"><h3>Nessuna persona trovata</h3><p>Modifica la ricerca o i filtri. Seleziona “Tutti” per rimuovere il filtro sul numero di record e “Tutte” per rimuovere un filtro sulle iniziali.</p></div>`;
   const pageJump = suffix => `<form class="page-jump"><label for="jump-${suffix}">Vai a pagina</label><input id="jump-${suffix}" name="page" type="number" inputmode="numeric" min="1" max="${pages}" step="1" value="${page}" required aria-describedby="pages-${suffix}"><span id="pages-${suffix}">di ${pages}</span><button type="submit">Vai</button></form>`;
   if (!keepSlider) {
     document.getElementById('page-slider').innerHTML = filtered.length ? `<div class="page-slider"><div class="slider-heading"><label for="page-range">Sfoglia le pagine</label><output id="page-range-value" for="page-range">Pagina ${page} di ${pages}</output></div><div class="slider-controls"><button id="slider-previous" type="button" aria-label="Pagina precedente">−</button><input id="page-range" type="range" min="1" max="${pages}" step="1" value="${page}" aria-describedby="page-range-hint" ${pages === 1 ? 'disabled' : ''}><button id="slider-next" type="button" aria-label="Pagina successiva">+</button></div><p id="page-range-hint">Uno scatto per pagina. Usa − e + per spostarti di una pagina.</p></div>` : '';

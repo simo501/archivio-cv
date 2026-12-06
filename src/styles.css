@@ -39,3 +39,4 @@ summary.record-header:hover{background:var(--selected)}
 .slider-controls input[type=range]:disabled{opacity:.45;cursor:default}
 .page-slider p{margin:8px 0 0;font-size:14px;color:var(--muted)}
 @media(max-width:370px){.page-slider{padding:12px}.slider-controls{gap:8px}}
+.record-filter .letter-buttons button{min-width:44px}
