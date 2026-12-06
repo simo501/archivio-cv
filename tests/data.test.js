@@ -1,7 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
-import { parseCSV, groupPeople, normalize, inferSurname, personName } from '../src/data.js';
+import { parseCSV, groupPeople, normalize, inferSurname, personName, hasEducationData } from '../src/data.js';
+
+test('filename-only rows keep their profile and sources without counting as education records', () => {
+  const sourceOnly = { persona: 'Anna Rossi', filename: 'first.txt', degree_type: '', evidence: '' };
+  const secondSource = { persona: 'Anna Rossi', filename: 'second.txt', degree_type: '  ', status: 'UNKNOWN' };
+  const qualification = { persona: 'Anna Rossi', filename: 'first.txt', degree_type: 'UNKNOWN', evidence: 'Percorso di studi riportato nel CV' };
+  assert.equal(hasEducationData(sourceOnly), false);
+  assert.equal(hasEducationData(secondSource), false);
+  assert.equal(hasEducationData(qualification), true);
+  assert.equal(hasEducationData({ field_of_study: 'Giurisprudenza' }), true);
+  const [emptyPerson] = groupPeople([sourceOnly, secondSource]);
+  assert.equal(emptyPerson.educationRecords.length, 0);
+  assert.deepEqual(emptyPerson.records, [sourceOnly, secondSource]);
+  const [mixedPerson] = groupPeople([sourceOnly, secondSource, qualification]);
+  assert.deepEqual(mixedPerson.educationRecords, [qualification]);
+  assert.equal(mixedPerson.records.length, 3);
+});
 
 test('names come from persona when present or from filenames with two or three numeric IDs', () => {
   assert.equal(personName({ filename: '10001_418923_1352295_paolo_furgoni_25092022_cv.txt' }), 'Paolo Furgoni');

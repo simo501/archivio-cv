@@ -59,8 +59,15 @@ export function groupPeople(records) {
   const groups = new Map();
   for (const record of records) {
     const name = personName(record);
-    if (!groups.has(name)) groups.set(name, { name, records: [], search: normalize(name), surname: normalize(inferSurname(name)) });
-    groups.get(name).records.push(record);
+    if (!groups.has(name)) groups.set(name, { name, records: [], educationRecords: [], search: normalize(name), surname: normalize(inferSurname(name)) });
+    const person = groups.get(name);
+    person.records.push(record);
+    if (hasEducationData(record)) person.educationRecords.push(record);
   }
   return [...groups.values()].sort((a, b) => a.name.localeCompare(b.name, 'it'));
+}
+
+export function hasEducationData(record) {
+  return ['university', 'institution_raw', 'study_city', 'institution_evidence', 'degree_type', 'field_of_study', 'graduation_year', 'graduation_grade', 'grade_evidence', 'evidence']
+    .some(field => (record[field] || '').trim() !== '');
 }

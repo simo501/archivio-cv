@@ -14,6 +14,8 @@ The list shows 50 people at a time. Above the results, a slider snaps to whole p
 
 Profiles with multiple records start with the record details closed. Click a record heading to open or close it; its subject and institution stay visible in the summary. A profile with just one record shows the details immediately.
 
+CSV rows containing only a source filename and no education information don't count as qualifications. These profiles show “0 record” and “Nessun titolo di studio registrato nel dataset”, while their original PDFs remain available. Such rows are preserved in the embedded data and source list. Records with an unknown degree type but actual education information still count. The archive's total counts education records rather than filename-only rows.
+
 Each profile also lists its original curriculum PDFs. Click a PDF or a linked source filename to open the original document in a new tab. Multiple source files are listed separately, without repeating the same document for every qualification.
 
 The light and dark themes follow your system settings until you choose one yourself. The visual style is described in [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md).

@@ -154,10 +154,17 @@ function groupPeople(records) {
   const groups = new Map();
   for (const record of records) {
     const name = personName(record);
-    if (!groups.has(name)) groups.set(name, { name, records: [], search: normalize(name), surname: normalize(inferSurname(name)) });
-    groups.get(name).records.push(record);
+    if (!groups.has(name)) groups.set(name, { name, records: [], educationRecords: [], search: normalize(name), surname: normalize(inferSurname(name)) });
+    const person = groups.get(name);
+    person.records.push(record);
+    if (hasEducationData(record)) person.educationRecords.push(record);
   }
   return [...groups.values()].sort((a, b) => a.name.localeCompare(b.name, 'it'));
+}
+
+function hasEducationData(record) {
+  return ['university', 'institution_raw', 'study_city', 'institution_evidence', 'degree_type', 'field_of_study', 'graduation_year', 'graduation_grade', 'grade_evidence', 'evidence']
+    .some(field => (record[field] || '').trim() !== '');
 }
 
 const PAGE_SIZE = 50;
@@ -260,7 +267,7 @@ function renderResults({ keepSlider = false } = {}) {
   const start = (page - 1) * PAGE_SIZE;
   document.getElementById('result-count').textContent = `${number.format(filtered.length)} ${filtered.length === 1 ? 'persona' : 'persone'}${query ? (filtered.length === 1 ? ' trovata' : ' trovate') : ''}${initial ? ` · Nome: ${initial}` : ''}${surnameInitial ? ` · Cognome: ${surnameInitial}` : ''}`;
   document.getElementById('results').innerHTML = filtered.length
-    ? `<ul class="people-list">${filtered.slice(start, start + PAGE_SIZE).map(person => `<li><a class="person-row" href="#persona/${encodeURIComponent(person.name)}"><span class="person-name">${escape(person.name)}</span><span class="record-count">${countLabel(person.records.length)}</span></a></li>`).join('')}</ul>`
+    ? `<ul class="people-list">${filtered.slice(start, start + PAGE_SIZE).map(person => `<li><a class="person-row" href="#persona/${encodeURIComponent(person.name)}"><span class="person-name">${escape(person.name)}</span><span class="record-count">${countLabel(person.educationRecords.length)}</span></a></li>`).join('')}</ul>`
     : `<div class="empty-state"><h3>Nessuna persona trovata</h3><p>Prova con un altro nome, cancella la ricerca o seleziona “Tutte” tra le iniziali.</p></div>`;
   const pageJump = suffix => `<form class="page-jump"><label for="jump-${suffix}">Vai a pagina</label><input id="jump-${suffix}" name="page" type="number" inputmode="numeric" min="1" max="${pages}" step="1" value="${page}" required aria-describedby="pages-${suffix}"><span id="pages-${suffix}">di ${pages}</span><button type="submit">Vai</button></form>`;
   if (!keepSlider) {
@@ -331,10 +338,11 @@ function renderDetail(name) {
   document.title = `${person.name} · ArchivioCV`;
   app.innerHTML = `<nav class="breadcrumb" aria-label="Percorso"><a href="#">Tutte le persone</a><span aria-hidden="true">/</span><span>Scheda personale</span></nav>
     <div class="profile-actions"><button id="profile-feeling-lucky" type="button" title="Apri un altro profilo casuale dall’intero archivio" ${people.length < 2 ? 'disabled' : ''}>Mi sento fortunato</button></div>
-    <section class="detail-intro"><p class="eyebrow">SCHEDA PERSONALE</p><h1>${escape(person.name)}</h1><p>${countLabel(person.records.length)} associati a questa persona. Tutti i campi sono riportati come nel CSV originale.</p></section>
+    <section class="detail-intro"><p class="eyebrow">SCHEDA PERSONALE</p><h1>${escape(person.name)}</h1><p>${countLabel(person.educationRecords.length)} associati a questa persona. Tutti i campi sono riportati come nel CSV originale.</p></section>
     ${renderPDFs(person)}
-    <div class="detail-section-heading"><h2>Dati del curriculum</h2><span>${headers.length} campi per record</span></div>
-    ${person.records.map((record, index) => `<details class="record" ${person.records.length === 1 ? 'open' : ''}><summary class="record-header"><div class="record-summary-text"><h3>Record ${index + 1}</h3><span class="record-summary-context">${escape([record.field_of_study, record.university || record.institution_raw, record.study_city].filter(Boolean).join(' · '))}</span></div><span class="record-summary-type">${escape(record.degree_type || 'Titolo non specificato')}</span><span class="record-toggle" aria-hidden="true"></span></summary><dl class="fields">${headers.map(key => `<div class="field ${['evidence', 'institution_evidence', 'grade_evidence', 'filename', 'source_files'].includes(key) ? 'wide' : ''}"><dt>${escape(labels[key] || key)}<span class="field-key">${escape(key)}</span></dt><dd class="${record[key] ? '' : 'missing'}">${renderSourceValue(record, key)}</dd></div>`).join('')}</dl></details>`).join('')}
+    <div class="detail-section-heading"><h2>Dati del curriculum</h2><span>${person.educationRecords.length ? headers.length + ' campi per record' : '0 record'}</span></div>
+    ${person.educationRecords.map((record, index) => `<details class="record" ${person.educationRecords.length === 1 ? 'open' : ''}><summary class="record-header"><div class="record-summary-text"><h3>Record ${index + 1}</h3><span class="record-summary-context">${escape([record.field_of_study, record.university || record.institution_raw, record.study_city].filter(Boolean).join(' · '))}</span></div><span class="record-summary-type">${escape(record.degree_type || 'Titolo non specificato')}</span><span class="record-toggle" aria-hidden="true"></span></summary><dl class="fields">${headers.map(key => `<div class="field ${['evidence', 'institution_evidence', 'grade_evidence', 'filename', 'source_files'].includes(key) ? 'wide' : ''}"><dt>${escape(labels[key] || key)}<span class="field-key">${escape(key)}</span></dt><dd class="${record[key] ? '' : 'missing'}">${renderSourceValue(record, key)}</dd></div>`).join('')}</dl></details>`).join('')}
+    ${person.educationRecords.length ? '' : '<p class="empty-state">Nessun titolo di studio registrato nel dataset.</p>'}
     <a class="back-link" href="#">Torna all’elenco delle persone</a>`;
   document.getElementById('profile-feeling-lucky').addEventListener('click', () => openRandomProfile(person.name));
 }
@@ -366,7 +374,8 @@ async function load() {
     }));
     headers = data.headers.filter(header => header !== 'pdf_diversi');
     const records = data.rows.map(row => Object.fromEntries(data.headers.map((header, index) => [header, row[index]])));
-    recordCount = records.length; people = groupPeople(records);
+    people = groupPeople(records);
+    recordCount = people.reduce((total, person) => total + person.educationRecords.length, 0);
     route();
   } catch (error) {
     console.error('Impossibile caricare il CSV:', error);
