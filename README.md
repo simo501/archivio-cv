@@ -30,7 +30,7 @@ Keep one PDF URL list in `data/`, with a filename matching `cv_links*.txt` and o
 
 Keep exactly one CSV file in `data/`. Its filename can change. It must include either `persona`, or a `filename` from which the candidate's name can be read. Other columns are included automatically, and row counts can change without updating the tests.
 
-The current dataset is `data/education_gpt6_luna_all.csv`. Previous versions are kept in `data/archive/` and aren't included in the build. When `source_files` is absent, PDF links are matched using `filename`; all distinct files across a person's records are still listed.
+The current dataset is `data/education_gpt6_luna_all_deduplicated.csv`. Previous versions are kept in `data/archive/` and aren't included in the build. When `source_files` is absent, PDF links are matched using `filename`; all distinct files across a person's records are still listed.
 
 The current schema adds `institution_raw`, `study_city`, `institution_resolution`, `institution_evidence`, `graduation_grade`, and `grade_evidence`. The profile shows these with Italian labels. Evidence fields use the full row width to keep longer excerpts readable. CSV values, including resolution and status codes, are displayed unchanged for dataset review.
 
