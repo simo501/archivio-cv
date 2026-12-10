@@ -152,7 +152,12 @@ function filterDialogMarkup() {
       <div class="stats-filter-heading"><div><p class="eyebrow">ESPLORA L’ARCHIVIO</p><h2 id="filter-dialog-title">Filtra i candidati</h2></div><button id="filter-close" class="stats-dialog-close" type="button" aria-label="Chiudi filtri">×</button></div>
       <p class="stats-filter-help">Nella stessa sezione basta corrispondere a una delle opzioni selezionate; le sezioni diverse devono corrispondere tutte. Area e anno si riferiscono allo stesso titolo di laurea. I risultati appariranno nell’indice delle persone.</p>
       <div class="stats-filter-columns">
-        <section><h3>Area della laurea completata</h3><label class="stats-filter-search">Cerca un’area<input id="filter-field-search" type="search" placeholder="Es. Giurisprudenza" autocomplete="off"></label><div id="filter-field-options" class="stats-checkbox-list"></div></section>
+        <section>
+          <h3>Area della laurea completata</h3>
+          <label class="stats-filter-search">Cerca un’area<input id="filter-field-search" type="search" placeholder="Es. Giurisprudenza" autocomplete="off"></label>
+          <p class="stats-select-all-help">«Seleziona tutto» agisce sulle aree visibili dopo la ricerca.</p>
+          <div id="filter-field-options" class="stats-checkbox-list"></div>
+        </section>
         <section><h3>Anno della laurea</h3><div id="filter-year-options" class="stats-checkbox-list stats-checkbox-years"></div></section>
         <section><h3>Scuola superiore</h3><div id="filter-school-options" class="stats-checkbox-list"></div><label class="stats-checkbox-option stats-school-only-option"><input id="filter-school-only" type="checkbox"><span>Solo titoli di scuola superiore</span></label><label class="stats-checkbox-option stats-school-only-option"><input id="filter-only-elected" type="checkbox"><span>Solo eletti</span></label></section>
       </div>
@@ -204,10 +209,10 @@ function renderStatistics() {
 }
 
 function renderFilterChoices(preset = {}) {
-  const fieldOptions = statistics.filterOptions.fields.map(({ key, label }) => `<label class="stats-checkbox-option"><input type="checkbox" name="degree-field" value="${escape(key)}"><span>${escape(label)}</span></label>`).join('');
+  const fieldOptions = statistics.filterOptions.fields.map(({ key, label }) => `<label class="stats-checkbox-option stats-field-option"><input type="checkbox" name="degree-field" value="${escape(key)}"><span>${escape(label)}</span></label>`).join('');
   const yearOptions = statistics.filterOptions.years.map(({ key, count }) => `<label class="stats-checkbox-option"><input type="checkbox" name="degree-year" value="${escape(key)}"><span>${escape(key)} <small>${number.format(count)}</small></span></label>`).join('');
   const schoolOptions = statistics.filterOptions.schoolCategories.map(label => `<label class="stats-checkbox-option"><input type="checkbox" name="school-category" value="${escape(label)}"><span>${escape(label)}</span></label>`).join('');
-  document.getElementById('filter-field-options').innerHTML = fieldOptions || '<p class="stats-empty">Nessuna area di laurea disponibile.</p>';
+  document.getElementById('filter-field-options').innerHTML = `<label class="stats-checkbox-option stats-select-all-option"><input id="filter-select-all-fields" type="checkbox"><span>Seleziona tutto</span></label>${fieldOptions || '<p class="stats-empty">Nessuna area di laurea disponibile.</p>'}`;
   document.getElementById('filter-year-options').innerHTML = yearOptions || '<p class="stats-empty">Nessun anno disponibile.</p>';
   document.getElementById('filter-school-options').innerHTML = schoolOptions || '<p class="stats-empty">Nessun indirizzo disponibile.</p>';
   for (const value of preset.fields || (preset.field ? [preset.field] : [])) {
@@ -224,20 +229,40 @@ function renderFilterChoices(preset = {}) {
   }
   document.getElementById('filter-school-only').checked = Boolean(preset.schoolOnly);
   document.getElementById('filter-only-elected').checked = Boolean(preset.onlyElected);
+  const selectAllFields = document.getElementById('filter-select-all-fields');
+  const visibleFieldInputs = () => [...document.querySelectorAll('#filter-field-options .stats-field-option:not([hidden]) input')];
+  const updateSelectAllState = () => {
+    const visibleFields = visibleFieldInputs();
+    const selectedCount = visibleFields.filter(input => input.checked).length;
+    selectAllFields.disabled = visibleFields.length === 0;
+    selectAllFields.checked = visibleFields.length > 0 && selectedCount === visibleFields.length;
+    selectAllFields.indeterminate = selectedCount > 0 && selectedCount < visibleFields.length;
+  };
   const search = document.getElementById('filter-field-search');
   search.value = '';
   search.oninput = () => {
     const term = normalize(search.value);
-    document.querySelectorAll('#filter-field-options .stats-checkbox-option').forEach(label => {
+    document.querySelectorAll('#filter-field-options .stats-field-option').forEach(label => {
       label.hidden = term && !normalize(label.textContent).includes(term);
     });
+    updateSelectAllState();
   };
-  document.querySelectorAll('#stats-filter-dialog input[type="checkbox"]').forEach(input => input.addEventListener('change', markFilterResultPending));
+  document.querySelectorAll('#stats-filter-dialog input[type="checkbox"]:not(#filter-select-all-fields)').forEach(input => input.addEventListener('change', () => {
+    markFilterResultPending();
+    if (input.name === 'degree-field') updateSelectAllState();
+  }));
+  selectAllFields.addEventListener('change', () => {
+    visibleFieldInputs().forEach(input => { input.checked = selectAllFields.checked; });
+    updateSelectAllState();
+    markFilterResultPending();
+  });
+  updateSelectAllState();
   document.getElementById('filter-calculate').onclick = applyStatisticsFilter;
   document.getElementById('filter-reset').onclick = () => {
     document.querySelectorAll('#stats-filter-dialog input[type="checkbox"]').forEach(input => { input.checked = false; });
     search.value = '';
-    document.querySelectorAll('#filter-field-options .stats-checkbox-option').forEach(label => { label.hidden = false; });
+    document.querySelectorAll('#filter-field-options .stats-field-option').forEach(label => { label.hidden = false; });
+    updateSelectAllState();
     markFilterResultPending();
   };
   document.getElementById('filter-done').onclick = () => document.getElementById('stats-filter-dialog').close();
