@@ -94,8 +94,8 @@ summary.record-header:hover{background:var(--selected)}
 .stats-filter-dialog{overflow:auto}
 .stats-rate-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 14px;min-height:76px;padding:10px 12px;border-bottom:1px solid var(--line)}
 .search-action-buttons{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.search-action-buttons .stats-filter-open{min-height:44px}.stats-filter-actions>div{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}.stats-school-only-option{margin-top:8px;border:1px solid var(--line);background:var(--surface)}
-.stats-filter-matches{margin-top:16px}.stats-filter-matches h3{display:flex;justify-content:space-between;gap:12px;margin:0 0 8px;font:bold 14px Arial,Helvetica,sans-serif}.stats-filter-matches h3 span{color:var(--muted);font-weight:normal;font-variant-numeric:tabular-nums}.filter-match-list{max-height:260px;overflow:auto;list-style:none;padding:0;margin:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.filter-match-list li{border-bottom:1px solid var(--line)}.filter-match-list li:last-child{border-bottom:0}.filter-match-list a{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;padding:8px 10px;text-decoration:none}.filter-match-list a:hover{background:var(--selected);text-decoration:underline;text-underline-offset:3px}.filter-match-elected{flex:0 0 auto;padding:2px 6px;border:1px solid var(--line);color:var(--purple);font-size:11px}
-@media(max-width:700px){.filter-match-list{max-height:220px}}
+.applied-filter-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:18px 0 0;padding:10px 12px;border-left:3px solid var(--purple);background:var(--selected)}.applied-filter-bar>span{min-width:0;overflow-wrap:anywhere;font-size:13px}.applied-filter-bar>div{display:flex;flex:0 0 auto;gap:6px}.applied-filter-bar button{min-height:38px;padding:6px 10px;background:var(--paper);font-size:13px}.record-count{display:flex;align-items:center;gap:8px}.elected-badge{flex:0 0 auto;padding:2px 6px;border:1px solid var(--purple);color:var(--purple);font-size:11px;font-weight:bold}
+@media(max-width:700px){.applied-filter-bar{align-items:flex-start;flex-direction:column}.applied-filter-bar>div{width:100%}.applied-filter-bar button{flex:1}}
 </style>
 </head>
 <body>
@@ -198,6 +198,10 @@ let statistics;
 let archiveLoaded = false;
 let archiveLoading = false;
 let filterProfiles = null;
+let electedProfileNames = new Set();
+let appliedProfileNames = null;
+let appliedFilterSelection = null;
+let appliedFilterDescription = '';
 let schoolView = 'all';
 let query = '', initial = '', surnameInitial = '', recordFilter = '', page = 1, listScroll = 0;
 
@@ -239,7 +243,8 @@ function renderHome() {
       <input id="search" type="search" placeholder="Scrivi un nome o un cognome…" autocomplete="off" value="${escape(query)}" aria-describedby="search-hint"><button id="clear-search" type="button" ${query ? '' : 'hidden'}>Cancella</button></div>
       <div class="search-actions"><p id="search-hint">Seleziona un nome per consultare la scheda completa.</p>
       <div class="search-action-buttons"><button id="home-open-filter" class="stats-filter-open" type="button">Filtra per percorso</button><button id="feeling-lucky" type="button" title="Apri un profilo casuale dall’intero archivio" ${people.length ? '' : 'disabled'}>Mi sento fortunato</button></div></div></div>
-      <div class="list-heading"><h2>Indice delle persone</h2><span id="result-count" role="status" aria-live="polite"></span></div>
+      <div id="applied-filter-bar" class="applied-filter-bar" ${appliedProfileNames ? '' : 'hidden'}><span id="applied-filter-description">${escape(appliedFilterDescription)}</span><div><button id="edit-applied-filter" type="button">Modifica</button><button id="clear-applied-filter" type="button">Rimuovi filtro</button></div></div>
+      <div class="list-heading"><h2 id="directory-list-title">${appliedProfileNames ? 'Candidati filtrati' : 'Indice delle persone'}</h2><span id="result-count" role="status" aria-live="polite"></span></div>
       <div class="directory-tools"><div class="record-filter" role="group" aria-label="Filtra per numero di record di studio">
       <span class="filter-label">Numero di record</span><div class="letter-buttons">${['', '0', '1', '2', '3', '4', '5+'].map(value => `<button type="button" data-record-count="${value}" aria-pressed="${recordFilter === value}">${value === '' ? 'Tutti' : value === '5+' ? '5 o più' : value}</button>`).join('')}</div></div>
       <div class="letter-filter" role="group" aria-label="Filtra per iniziale del nome">
@@ -266,6 +271,15 @@ function renderHome() {
     listScroll = window.scrollY;
     openRandomProfile();
   });
+  document.getElementById('home-open-filter').addEventListener('click', () => openStatisticsFilter(appliedFilterSelection || {}));
+  document.getElementById('edit-applied-filter')?.addEventListener('click', () => openStatisticsFilter(appliedFilterSelection || {}));
+  document.getElementById('clear-applied-filter')?.addEventListener('click', () => {
+    appliedProfileNames = null;
+    appliedFilterSelection = null;
+    appliedFilterDescription = '';
+    page = 1;
+    renderHome();
+  });
   document.querySelectorAll('[data-record-count]').forEach(button => button.addEventListener('click', () => {
     recordFilter = button.dataset.recordCount;
     page = 1;
@@ -279,7 +293,6 @@ function renderHome() {
   }));
   renderResults();
   app.insertAdjacentHTML('beforeend', filterDialogMarkup());
-  document.getElementById('home-open-filter').addEventListener('click', () => openStatisticsFilter());
 }
 
 function renderBars(items, emptyMessage = 'Nessun dato disponibile') {
@@ -325,7 +338,19 @@ function renderSchoolArea() {
 }
 
 function filterDialogMarkup() {
-  return `<dialog id="stats-filter-dialog" class="stats-filter-dialog" aria-labelledby="filter-dialog-title"><div class="stats-filter-dialog-inner"><div class="stats-filter-heading"><div><p class="eyebrow">ESPLORA L’ARCHIVIO</p><h2 id="filter-dialog-title">Filtra i candidati</h2></div><button id="filter-close" class="stats-dialog-close" type="button" aria-label="Chiudi filtri">×</button></div><p class="stats-filter-help">Nella stessa sezione basta corrispondere a una delle opzioni selezionate; le sezioni diverse devono corrispondere tutte. Area e anno si riferiscono allo stesso titolo di laurea.</p><div class="stats-filter-columns"><section><h3>Area della laurea completata</h3><label class="stats-filter-search">Cerca un’area<input id="filter-field-search" type="search" placeholder="Es. Giurisprudenza" autocomplete="off"></label><div id="filter-field-options" class="stats-checkbox-list"></div></section><section><h3>Anno della laurea</h3><div id="filter-year-options" class="stats-checkbox-list stats-checkbox-years"></div></section><section><h3>Scuola superiore</h3><div id="filter-school-options" class="stats-checkbox-list"></div><label class="stats-checkbox-option stats-school-only-option"><input id="filter-school-only" type="checkbox"><span>Solo titoli di scuola superiore</span></label></section></div><div id="stats-filter-result" class="stats-filter-result" role="status" aria-live="polite"><span>Seleziona le caratteristiche e premi Calcola.</span></div><div id="stats-filter-matches" class="stats-filter-matches"></div><div class="stats-filter-actions"><button id="filter-reset" type="button">Azzera filtri</button><div><button id="filter-calculate" class="stats-filter-open" type="button">Calcola</button><button id="filter-done" type="button">Chiudi</button></div></div></div></dialog>`;
+  return `<dialog id="stats-filter-dialog" class="stats-filter-dialog" aria-labelledby="filter-dialog-title">
+    <div class="stats-filter-dialog-inner">
+      <div class="stats-filter-heading"><div><p class="eyebrow">ESPLORA L’ARCHIVIO</p><h2 id="filter-dialog-title">Filtra i candidati</h2></div><button id="filter-close" class="stats-dialog-close" type="button" aria-label="Chiudi filtri">×</button></div>
+      <p class="stats-filter-help">Nella stessa sezione basta corrispondere a una delle opzioni selezionate; le sezioni diverse devono corrispondere tutte. Area e anno si riferiscono allo stesso titolo di laurea. I risultati appariranno nell’indice delle persone.</p>
+      <div class="stats-filter-columns">
+        <section><h3>Area della laurea completata</h3><label class="stats-filter-search">Cerca un’area<input id="filter-field-search" type="search" placeholder="Es. Giurisprudenza" autocomplete="off"></label><div id="filter-field-options" class="stats-checkbox-list"></div></section>
+        <section><h3>Anno della laurea</h3><div id="filter-year-options" class="stats-checkbox-list stats-checkbox-years"></div></section>
+        <section><h3>Scuola superiore</h3><div id="filter-school-options" class="stats-checkbox-list"></div><label class="stats-checkbox-option stats-school-only-option"><input id="filter-school-only" type="checkbox"><span>Solo titoli di scuola superiore</span></label><label class="stats-checkbox-option stats-school-only-option"><input id="filter-only-elected" type="checkbox"><span>Solo eletti</span></label></section>
+      </div>
+      <div id="stats-filter-result" class="stats-filter-result" role="status" aria-live="polite"><span>Seleziona le caratteristiche e premi Applica al catalogo.</span></div>
+      <div class="stats-filter-actions"><button id="filter-reset" type="button">Azzera filtri</button><div><button id="filter-calculate" class="stats-filter-open" type="button">Applica al catalogo</button><button id="filter-done" type="button">Chiudi</button></div></div>
+    </div>
+  </dialog>`;
 }
 
 function renderStatistics() {
@@ -376,15 +401,20 @@ function renderFilterChoices(preset = {}) {
   document.getElementById('filter-field-options').innerHTML = fieldOptions || '<p class="stats-empty">Nessuna area di laurea disponibile.</p>';
   document.getElementById('filter-year-options').innerHTML = yearOptions || '<p class="stats-empty">Nessun anno disponibile.</p>';
   document.getElementById('filter-school-options').innerHTML = schoolOptions || '<p class="stats-empty">Nessun indirizzo disponibile.</p>';
-  if (preset.field) {
-    const field = [...document.querySelectorAll('input[name="degree-field"]')].find(input => input.value === preset.field);
+  for (const value of preset.fields || (preset.field ? [preset.field] : [])) {
+    const field = [...document.querySelectorAll('input[name="degree-field"]')].find(input => input.value === value);
     if (field) field.checked = true;
   }
-  if (preset.school) {
-    const school = [...document.querySelectorAll('input[name="school-category"]')].find(input => input.value === preset.school);
+  for (const value of preset.schools || (preset.school ? [preset.school] : [])) {
+    const school = [...document.querySelectorAll('input[name="school-category"]')].find(input => input.value === value);
     if (school) school.checked = true;
   }
+  for (const value of preset.years || []) {
+    const year = [...document.querySelectorAll('input[name="degree-year"]')].find(input => input.value === value);
+    if (year) year.checked = true;
+  }
   document.getElementById('filter-school-only').checked = Boolean(preset.schoolOnly);
+  document.getElementById('filter-only-elected').checked = Boolean(preset.onlyElected);
   const search = document.getElementById('filter-field-search');
   search.value = '';
   search.oninput = () => {
@@ -394,7 +424,7 @@ function renderFilterChoices(preset = {}) {
     });
   };
   document.querySelectorAll('#stats-filter-dialog input[type="checkbox"]').forEach(input => input.addEventListener('change', markFilterResultPending));
-  document.getElementById('filter-calculate').onclick = updateStatisticsFilterResults;
+  document.getElementById('filter-calculate').onclick = applyStatisticsFilter;
   document.getElementById('filter-reset').onclick = () => {
     document.querySelectorAll('#stats-filter-dialog input[type="checkbox"]').forEach(input => { input.checked = false; });
     search.value = '';
@@ -415,40 +445,60 @@ async function loadStatisticsFilterProfiles() {
   const compressed = Uint8Array.from(atob(encoded), character => character.charCodeAt(0));
   const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'));
   filterProfiles = await new Response(stream).json();
+  electedProfileNames = new Set(filterProfiles.filter(profile => profile[3]).map(profile => profile[0]));
   return filterProfiles;
 }
 
-function updateStatisticsFilterResults() {
+function describeFilterSelection(selection) {
+  const fieldLabels = new Map(statistics.filterOptions.fields.map(({ key, label }) => [key, label]));
+  const parts = [
+    ...selection.fields.map(field => fieldLabels.get(field) || field),
+    ...selection.years.map(year => `Anno ${year}`),
+    ...selection.schools,
+    selection.schoolOnly ? 'Solo titoli scolastici' : '',
+    selection.onlyElected ? 'Solo eletti' : '',
+  ].filter(Boolean);
+  return parts.length ? parts.join(' · ') : 'Tutti i profili';
+}
+
+function applyStatisticsFilter() {
   if (!filterProfiles) return;
   const fields = [...document.querySelectorAll('input[name="degree-field"]:checked')].map(input => input.value);
   const years = [...document.querySelectorAll('input[name="degree-year"]:checked')].map(input => input.value);
   const schools = [...document.querySelectorAll('input[name="school-category"]:checked')].map(input => input.value);
-  const onlySchool = document.getElementById('filter-school-only').checked;
+  const selection = {
+    fields,
+    years,
+    schools,
+    schoolOnly: document.getElementById('filter-school-only').checked,
+    onlyElected: document.getElementById('filter-only-elected').checked,
+  };
   const hasDegreeFilter = fields.length > 0 || years.length > 0;
-  const matches = filterProfiles.filter(([, degrees, profileSchools, , profileOnlySchool]) => {
+  const matches = filterProfiles.filter(([, degrees, profileSchools, elected, profileOnlySchool]) => {
     const matchesDegree = !hasDegreeFilter || degrees.some(([field, year]) => (!fields.length || fields.includes(field)) && (!years.length || years.includes(year)));
     const matchesSchool = !schools.length || profileSchools.some(school => schools.includes(school));
-    return matchesDegree && matchesSchool && (!onlySchool || profileOnlySchool);
+    return matchesDegree && matchesSchool && (!selection.schoolOnly || profileOnlySchool) && (!selection.onlyElected || elected);
   });
-  const electedCount = matches.filter(profile => profile[3]).length;
-  const rate = matches.length ? new Intl.NumberFormat('it-IT', { maximumFractionDigits: 1 }).format(electedCount / matches.length * 100) : '0';
-  document.getElementById('stats-filter-result').innerHTML = `<div><span>Candidati corrispondenti</span><strong>${number.format(matches.length)}</strong></div><div><span>Eletti corrispondenti</span><strong>${number.format(electedCount)}</strong></div><div><span>Eletti sui candidati</span><strong>${rate}%</strong></div>`;
-  renderFilterMatches(matches);
-}
-
-function renderFilterMatches(matches, limit = 50) {
-  const visibleMatches = matches.slice(0, limit);
-  const rows = visibleMatches.map(([name, , , elected]) => `<li><a href="#persona/${encodeURIComponent(name)}">${escape(name)}${elected ? '<span class="filter-match-elected">Eletto</span>' : ''}</a></li>`).join('');
-  const moreCount = Math.max(0, Math.min(50, matches.length - limit));
-  const moreButton = matches.length > limit ? `<button id="filter-show-more" class="stats-show-more" type="button">Mostra altri ${number.format(moreCount)} profili</button>` : '';
-  const title = matches.length ? `<h3>Profili corrispondenti <span>${number.format(matches.length)}</span></h3>` : '<p class="stats-empty">Nessun profilo corrispondente ai filtri scelti.</p>';
-  document.getElementById('stats-filter-matches').innerHTML = `${title}${rows ? `<ul class="filter-match-list">${rows}</ul>` : ''}${moreButton}`;
-  document.getElementById('filter-show-more')?.addEventListener('click', () => renderFilterMatches(matches, limit + 50));
+  appliedProfileNames = new Set(matches.map(profile => profile[0]));
+  appliedFilterSelection = selection;
+  appliedFilterDescription = describeFilterSelection(selection);
+  query = '';
+  initial = '';
+  surnameInitial = '';
+  recordFilter = '';
+  page = 1;
+  const search = document.getElementById('search');
+  search.value = '';
+  document.getElementById('clear-search').hidden = true;
+  document.getElementById('applied-filter-description').textContent = `Filtro attivo: ${appliedFilterDescription}`;
+  document.getElementById('applied-filter-bar').hidden = false;
+  document.getElementById('stats-filter-dialog').close();
+  renderResults();
+  document.querySelector('.list-heading').scrollIntoView({ block: 'start' });
 }
 
 function markFilterResultPending() {
-  document.getElementById('stats-filter-result').innerHTML = '<span>Selezione modificata. Premi Calcola per aggiornare i risultati.</span>';
-  document.getElementById('stats-filter-matches').innerHTML = '';
+  document.getElementById('stats-filter-result').innerHTML = '<span>Selezione modificata. Premi Applica al catalogo per aggiornare l’indice.</span>';
 }
 
 async function openStatisticsFilter(preset = {}) {
@@ -460,6 +510,7 @@ async function openStatisticsFilter(preset = {}) {
   result.innerHTML = '<span>Caricamento dei dati di filtro…</span>';
   try {
     await loadStatisticsFilterProfiles();
+    renderResults();
     markFilterResultPending();
   } catch (error) {
     result.innerHTML = `<span>${escape(error.message || 'Impossibile caricare i dati di filtro.')}</span>`;
@@ -475,7 +526,7 @@ function goToPage(nextPage) {
 
 function renderResults({ keepSlider = false } = {}) {
   const terms = normalize(query).split(/\s+/).filter(Boolean);
-  const searchResults = people.filter(person => terms.every(term => person.search.includes(term)));
+  const searchResults = people.filter(person => (!appliedProfileNames || appliedProfileNames.has(person.name)) && terms.every(term => person.search.includes(term)));
   const countResults = searchResults.filter(person => matchesRecordCount(person));
   const matchesName = person => !initial || person.search.startsWith(initial.toLowerCase());
   const matchesSurname = person => !surnameInitial || person.surname.startsWith(surnameInitial.toLowerCase());
@@ -497,9 +548,10 @@ function renderResults({ keepSlider = false } = {}) {
   const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   page = Math.min(page, pages);
   const start = (page - 1) * PAGE_SIZE;
+  document.getElementById('directory-list-title').textContent = appliedProfileNames ? 'Candidati filtrati' : 'Indice delle persone';
   document.getElementById('result-count').textContent = `${number.format(filtered.length)} ${filtered.length === 1 ? 'persona' : 'persone'}${query ? (filtered.length === 1 ? ' trovata' : ' trovate') : ''}${initial ? ` · Nome: ${initial}` : ''}${surnameInitial ? ` · Cognome: ${surnameInitial}` : ''}${recordFilter !== '' ? ` · Record: ${recordFilter === '5+' ? '5 o più' : recordFilter}` : ''}`;
   document.getElementById('results').innerHTML = filtered.length
-    ? `<ul class="people-list">${filtered.slice(start, start + PAGE_SIZE).map(person => `<li><a class="person-row" href="#persona/${encodeURIComponent(person.name)}"><span class="person-name">${escape(person.name)}</span><span class="record-count">${countLabel(person.educationRecords.length)}</span></a></li>`).join('')}</ul>`
+    ? `<ul class="people-list">${filtered.slice(start, start + PAGE_SIZE).map(person => `<li><a class="person-row" href="#persona/${encodeURIComponent(person.name)}"><span class="person-name">${escape(person.name)}</span><span class="record-count">${countLabel(person.educationRecords.length)}${electedProfileNames.has(person.name) ? '<span class="elected-badge">Eletto</span>' : ''}</span></a></li>`).join('')}</ul>`
     : `<div class="empty-state"><h3>Nessuna persona trovata</h3><p>Modifica la ricerca o i filtri. Seleziona “Tutti” per rimuovere il filtro sul numero di record e “Tutte” per rimuovere un filtro sulle iniziali.</p></div>`;
   const pageJump = suffix => `<form class="page-jump"><label for="jump-${suffix}">Vai a pagina</label><input id="jump-${suffix}" name="page" type="number" inputmode="numeric" min="1" max="${pages}" step="1" value="${page}" required aria-describedby="pages-${suffix}"><span id="pages-${suffix}">di ${pages}</span><button type="submit">Vai</button></form>`;
   if (!keepSlider) {
