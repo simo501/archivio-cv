@@ -221,9 +221,6 @@ export function computeStatistics(records, people, electedCandidates = []) {
   const schoolOnlyNames = new Set(schoolOnlyPeople.map(person => person.name));
   const schoolOnlyRecords = schoolRecords.filter(record => schoolOnlyNames.has(personNameByRecord.get(record)));
   const schoolOnlyCategories = countsBySchoolCategory(schoolOnlyRecords, personNameByRecord, electedPeople);
-  const schoolOnlyProfilesByCategory = Object.fromEntries(schoolOnlyCategories.map(category => [category.label, schoolOnlyPeople
-    .filter(person => person.educationRecords.some(record => schoolKind(record) === category.label))
-    .map(person => person.name).sort((a, b) => a.localeCompare(b, 'it'))]));
   const nonGraduateNames = new Set(nonGraduates.map(person => person.name));
   const gradePeople = new Set(educationRecords.filter(record => record.graduation_grade?.trim()).map(record => personNameByRecord.get(record)));
   const honorsPeople = new Set(educationRecords.filter(record => /\blode\b/i.test(record.graduation_grade || '')).map(record => personNameByRecord.get(record)));
@@ -266,7 +263,8 @@ export function computeStatistics(records, people, electedCandidates = []) {
       return JSON.stringify([field, year === null ? '' : String(year)]);
     }))].map(value => JSON.parse(value));
     const schools = [...new Set(person.educationRecords.filter(record => schoolTypes.has(record.degree_type)).map(schoolKind).filter(Boolean))];
-    return [person.name, degreeTraits, schools, electedPeople.has(person.name)];
+    const onlySchool = person.educationRecords.length > 0 && person.educationRecords.every(record => schoolTypes.has(record.degree_type));
+    return [person.name, degreeTraits, schools, electedPeople.has(person.name), onlySchool];
   });
   const filterFields = studyFieldsAll.filter(item => item.label).map(item => ({ key: normalize(item.label), label: item.label }));
   const filterYears = [...yearCounts].sort((a, b) => a[0] - b[0]).map(([year, counts]) => ({
@@ -300,8 +298,6 @@ export function computeStatistics(records, people, electedCandidates = []) {
       schoolOnly: schoolOnlyPeople.length,
       schoolOnlyElected: schoolOnlyPeople.filter(person => electedPeople.has(person.name)).length,
       schoolOnlyCategories,
-      schoolOnlyProfiles: schoolOnlyPeople.map(person => person.name).sort((a, b) => a.localeCompare(b, 'it')),
-      schoolOnlyProfilesByCategory,
       institutions: schoolNames,
     },
     institutions,

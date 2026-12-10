@@ -8,9 +8,6 @@ let archiveLoaded = false;
 let archiveLoading = false;
 let filterProfiles = null;
 let schoolView = 'all';
-let selectedSchool = '';
-let schoolSearch = '';
-let schoolListLimit = 50;
 let query = '', initial = '', surnameInitial = '', recordFilter = '', page = 1, listScroll = 0;
 
 const labels = {
@@ -50,7 +47,7 @@ function renderHome() {
       <div class="search-input"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>
       <input id="search" type="search" placeholder="Scrivi un nome o un cognome…" autocomplete="off" value="${escape(query)}" aria-describedby="search-hint"><button id="clear-search" type="button" ${query ? '' : 'hidden'}>Cancella</button></div>
       <div class="search-actions"><p id="search-hint">Seleziona un nome per consultare la scheda completa.</p>
-      <button id="feeling-lucky" type="button" title="Apri un profilo casuale dall’intero archivio" ${people.length ? '' : 'disabled'}>Mi sento fortunato</button></div></div>
+      <div class="search-action-buttons"><button id="home-open-filter" class="stats-filter-open" type="button">Filtra per percorso</button><button id="feeling-lucky" type="button" title="Apri un profilo casuale dall’intero archivio" ${people.length ? '' : 'disabled'}>Mi sento fortunato</button></div></div></div>
       <div class="list-heading"><h2>Indice delle persone</h2><span id="result-count" role="status" aria-live="polite"></span></div>
       <div class="directory-tools"><div class="record-filter" role="group" aria-label="Filtra per numero di record di studio">
       <span class="filter-label">Numero di record</span><div class="letter-buttons">${['', '0', '1', '2', '3', '4', '5+'].map(value => `<button type="button" data-record-count="${value}" aria-pressed="${recordFilter === value}">${value === '' ? 'Tutti' : value === '5+' ? '5 o più' : value}</button>`).join('')}</div></div>
@@ -90,6 +87,8 @@ function renderHome() {
     renderResults();
   }));
   renderResults();
+  app.insertAdjacentHTML('beforeend', filterDialogMarkup());
+  document.getElementById('home-open-filter').addEventListener('click', () => openStatisticsFilter());
 }
 
 function renderBars(items, emptyMessage = 'Nessun dato disponibile') {
@@ -105,13 +104,12 @@ function renderStatSection(title, subtitle, items, emptyMessage) {
   return `<section class="stats-section"><div class="stats-section-heading"><div><h2>${title}</h2><p>${subtitle}</p></div></div>${renderBars(items, emptyMessage)}</section>`;
 }
 
-function renderRateRows(items, dimension) {
+function renderRateRows(items) {
   if (!items.length) return '<p class="stats-empty">Nessun dato disponibile</p>';
   const percentage = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 1 });
   return `<div class="stats-rate-list">${items.map(item => {
     const rate = item.count ? item.elected / item.count * 100 : 0;
-    const value = dimension === 'field' ? normalize(item.label) : item.label;
-    return `<button class="stats-rate-row" type="button" data-rate-filter="${dimension}" data-rate-value="${escape(value)}" aria-label="Filtra i profili con ${escape(item.label)}"><span class="stats-rate-name">${escape(item.label)}</span><span class="stats-rate-count">${number.format(item.elected)} eletti su ${number.format(item.count)} candidati</span><strong>${percentage.format(rate)}%</strong><span class="stats-rate-track" aria-hidden="true"><i style="width:${Math.min(100, rate)}%"></i></span></button>`;
+    return `<div class="stats-rate-row"><span class="stats-rate-name">${escape(item.label)}</span><span class="stats-rate-count">${number.format(item.elected)} eletti su ${number.format(item.count)} candidati</span><strong>${percentage.format(rate)}%</strong><span class="stats-rate-track" aria-hidden="true"><i style="width:${Math.min(100, rate)}%"></i></span></div>`;
   }).join('')}</div>`;
 }
 
@@ -120,31 +118,23 @@ function renderSchoolRates(items) {
   const percentage = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 1 });
   return `<div class="stats-rate-list">${items.map(item => {
     const rate = item.count ? item.elected / item.count * 100 : 0;
-    return `<button class="stats-rate-row" type="button" data-school-category="${escape(item.label)}" aria-label="Vedi i profili con ${escape(item.label)}"><span class="stats-rate-name">${escape(item.label)}</span><span class="stats-rate-count">${number.format(item.elected)} eletti su ${number.format(item.count)} candidati</span><strong>${percentage.format(rate)}%</strong><span class="stats-rate-track" aria-hidden="true"><i style="width:${Math.min(100, rate)}%"></i></span></button>`;
+    return `<div class="stats-rate-row"><span class="stats-rate-name">${escape(item.label)}</span><span class="stats-rate-count">${number.format(item.elected)} eletti su ${number.format(item.count)} candidati</span><strong>${percentage.format(rate)}%</strong><span class="stats-rate-track" aria-hidden="true"><i style="width:${Math.min(100, rate)}%"></i></span></div>`;
   }).join('')}</div>`;
 }
 
 function renderSchoolArea() {
   const onlyView = schoolView === 'only';
-  const viewStats = onlyView ? statistics.highSchool.schoolOnlyCategories : statistics.highSchool.categories;
-  const selectedSummary = selectedSchool ? viewStats.find(item => item.label === selectedSchool) || { label: selectedSchool, count: 0, elected: 0 } : null;
-  const names = selectedSchool
-    ? statistics.highSchool.schoolOnlyProfilesByCategory[selectedSchool] || []
-    : statistics.highSchool.schoolOnlyProfiles;
-  const filteredNames = names.filter(name => normalize(name).includes(normalize(schoolSearch)));
-  const header = `<div class="stats-section-heading"><div><h2 id="schools-title">Scuola superiore</h2><p>Indirizzi classificati dai dati riportati nei CV. Seleziona un indirizzo per vedere i profili con soli titoli scolastici.</p></div></div>
+  const header = `<div class="stats-section-heading"><div><h2 id="schools-title">Scuola superiore</h2><p>Indirizzi classificati dai dati riportati nei CV. Questa sezione riassume i dati per indirizzo.</p></div></div>
     <div class="stats-tabs" role="tablist" aria-label="Profili scolastici"><button id="school-all-tab" type="button" role="tab" aria-selected="${!onlyView}" data-school-tab="all">Tutti i profili scolastici</button><button id="school-only-tab" type="button" role="tab" aria-selected="${onlyView}" data-school-tab="only">Solo titoli scolastici <span>${number.format(statistics.highSchool.schoolOnly)}</span></button></div>`;
   if (!onlyView) {
     return `<section class="stats-section stats-school-section" aria-labelledby="schools-title">${header}<p class="stats-note">Percentuale calcolata come eletti associati a un profilo ÷ candidati nell’archivio con quell’indirizzo.</p>${renderSchoolRates(statistics.highSchool.categories)}</section>`;
   }
-  const summary = selectedSummary
-    ? `<div class="stats-school-selected"><strong>${escape(selectedSummary.label)}</strong><span>${number.format(selectedSummary.elected)} eletti su ${number.format(selectedSummary.count)} candidati · ${selectedSummary.count ? new Intl.NumberFormat('it-IT', { maximumFractionDigits: 1 }).format(selectedSummary.elected / selectedSummary.count * 100) : '0'}%</span></div>`
-    : `<div class="stats-school-selected"><strong>${number.format(statistics.highSchool.schoolOnly)} profili</strong><span>${number.format(statistics.highSchool.schoolOnlyElected)} eletti associati · ${statistics.highSchool.schoolOnly ? new Intl.NumberFormat('it-IT', { maximumFractionDigits: 1 }).format(statistics.highSchool.schoolOnlyElected / statistics.highSchool.schoolOnly * 100) : '0'}%</span></div>`;
-  return `<section class="stats-section stats-school-section" aria-labelledby="schools-title">${header}<p class="stats-note">Qui compaiono le persone i cui record di studio sono tutti di scuola superiore, senza record universitari o post-laurea.</p>${renderSchoolRates(statistics.highSchool.schoolOnlyCategories)}${summary}<div class="school-profile-search"><label for="school-person-search">Cerca tra questi profili</label><input id="school-person-search" type="search" value="${escape(schoolSearch)}" placeholder="Nome o cognome…" autocomplete="off"><span id="school-person-count" role="status">${number.format(filteredNames.length)} profili</span></div><ul id="school-only-names" class="stats-name-list">${filteredNames.slice(0, schoolListLimit).map(name => `<li><a href="#persona/${encodeURIComponent(name)}">${escape(name)}</a></li>`).join('') || '<li class="stats-empty">Nessun profilo corrispondente.</li>'}</ul>${filteredNames.length > schoolListLimit ? `<button id="school-show-more" class="stats-show-more" type="button">Mostra altri ${Math.min(50, filteredNames.length - schoolListLimit)} profili</button>` : ''}</section>`;
+  const percentage = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 1 });
+  return `<section class="stats-section stats-school-section" aria-labelledby="schools-title">${header}<p class="stats-note">Profili con soli record di scuola superiore: ${number.format(statistics.highSchool.schoolOnly)} candidati, ${number.format(statistics.highSchool.schoolOnlyElected)} eletti (${statistics.highSchool.schoolOnly ? percentage.format(statistics.highSchool.schoolOnlyElected / statistics.highSchool.schoolOnly * 100) : '0'}%).</p>${renderSchoolRates(statistics.highSchool.schoolOnlyCategories)}</section>`;
 }
 
 function filterDialogMarkup() {
-  return `<dialog id="stats-filter-dialog" class="stats-filter-dialog" aria-labelledby="filter-dialog-title"><div class="stats-filter-dialog-inner"><div class="stats-filter-heading"><div><p class="eyebrow">ESPLORA L’ARCHIVIO</p><h2 id="filter-dialog-title">Filtra i candidati</h2></div><button id="filter-close" class="stats-dialog-close" type="button" aria-label="Chiudi filtri">×</button></div><p class="stats-filter-help">Nella stessa sezione basta corrispondere a una delle opzioni selezionate; le sezioni diverse devono corrispondere tutte. Area e anno si riferiscono allo stesso titolo di laurea.</p><div class="stats-filter-columns"><section><h3>Area della laurea completata</h3><label class="stats-filter-search">Cerca un’area<input id="filter-field-search" type="search" placeholder="Es. Giurisprudenza" autocomplete="off"></label><div id="filter-field-options" class="stats-checkbox-list"></div></section><section><h3>Anno della laurea</h3><div id="filter-year-options" class="stats-checkbox-list stats-checkbox-years"></div></section><section><h3>Scuola superiore</h3><div id="filter-school-options" class="stats-checkbox-list"></div></section></div><div id="stats-filter-result" class="stats-filter-result" role="status" aria-live="polite"><span>Caricamento dei dati di filtro…</span></div><div class="stats-filter-actions"><button id="filter-reset" type="button">Azzera filtri</button><button id="filter-done" type="button">Chiudi</button></div></div></dialog>`;
+  return `<dialog id="stats-filter-dialog" class="stats-filter-dialog" aria-labelledby="filter-dialog-title"><div class="stats-filter-dialog-inner"><div class="stats-filter-heading"><div><p class="eyebrow">ESPLORA L’ARCHIVIO</p><h2 id="filter-dialog-title">Filtra i candidati</h2></div><button id="filter-close" class="stats-dialog-close" type="button" aria-label="Chiudi filtri">×</button></div><p class="stats-filter-help">Nella stessa sezione basta corrispondere a una delle opzioni selezionate; le sezioni diverse devono corrispondere tutte. Area e anno si riferiscono allo stesso titolo di laurea.</p><div class="stats-filter-columns"><section><h3>Area della laurea completata</h3><label class="stats-filter-search">Cerca un’area<input id="filter-field-search" type="search" placeholder="Es. Giurisprudenza" autocomplete="off"></label><div id="filter-field-options" class="stats-checkbox-list"></div></section><section><h3>Anno della laurea</h3><div id="filter-year-options" class="stats-checkbox-list stats-checkbox-years"></div></section><section><h3>Scuola superiore</h3><div id="filter-school-options" class="stats-checkbox-list"></div><label class="stats-checkbox-option stats-school-only-option"><input id="filter-school-only" type="checkbox"><span>Solo titoli di scuola superiore</span></label></section></div><div id="stats-filter-result" class="stats-filter-result" role="status" aria-live="polite"><span>Seleziona le caratteristiche e premi Calcola.</span></div><div class="stats-filter-actions"><button id="filter-reset" type="button">Azzera filtri</button><div><button id="filter-calculate" class="stats-filter-open" type="button">Calcola</button><button id="filter-done" type="button">Chiudi</button></div></div></div></dialog>`;
 }
 
 function renderStatistics() {
@@ -167,12 +157,12 @@ function renderStatistics() {
   app.innerHTML = `
     <nav class="breadcrumb" aria-label="Percorso"><a href="#">Tutte le persone</a><span aria-hidden="true">/</span><span>Statistiche</span></nav>
     <section class="statistics-page" aria-labelledby="page-title">
-      <header class="statistics-intro"><div><p class="eyebrow">L’ARCHIVIO · DATI IN SINTESI</p><h1 id="page-title">Statistiche</h1><p>Confronta i profili dei candidati e gli esiti elettorali disponibili.</p></div><button id="open-stats-filter" class="stats-filter-open" type="button">Filtra</button></header>
+      <header class="statistics-intro"><div><p class="eyebrow">L’ARCHIVIO · DATI IN SINTESI</p><h1 id="page-title">Statistiche</h1><p>Confronta i profili dei candidati e gli esiti elettorali disponibili.</p></div></header>
       <div class="stats-summary" aria-label="Numeri principali">${summaryCards.map(([label, count]) => `<article class="stats-card"><strong>${number.format(count)}</strong><span>${label}</span></article>`).join('')}</div>
       <p class="stats-method">Laurea completata: tipo LAUREA_* e stato COMPLETED. Gli eletti vengono collegati per nome al file dei risultati; ${number.format(statistics.election.matchedProfiles)} su ${number.format(statistics.election.electedListCount)} trovano un profilo nell’archivio. I ${number.format(statistics.election.unmatchedCount)} nomi senza corrispondenza non entrano nelle percentuali.</p>
       <div class="stats-grid">
         ${renderSchoolArea()}
-        <section class="stats-section stats-feature"><div class="stats-section-heading"><div><h2>Eletti per titolo di studio</h2><p>Eletti associati a un profilo sul totale dei candidati nell’archivio con quel titolo.</p></div></div>${renderRateRows(statistics.fieldRates, 'field')}</section>
+        <section class="stats-section stats-feature"><div class="stats-section-heading"><div><h2>Eletti per titolo di studio</h2><p>Eletti associati a un profilo sul totale dei candidati nell’archivio con quel titolo.</p></div></div>${renderRateRows(statistics.fieldRates)}</section>
         ${renderStatSection('Titoli registrati', 'Numero di record per tipo di titolo, come classificato nel CSV.', statistics.degreesByType)}
         ${renderStatSection('Istituti universitari più ricorrenti', `${number.format(statistics.universityAudit.sourceVariants)} varianti del CSV ricondotte a ${number.format(statistics.universityAudit.normalizedNames)} denominazioni; ${number.format(statistics.universityAudit.matchedMURNames)} abbinate ai riferimenti MUR. Conteggi per profili con laurea completata.`, statistics.institutions, 'Non ci sono istituti con più di un profilo associato.')}
         ${renderStatSection('Scuole superiori più ricorrenti', 'Persone associate a ciascuna scuola nei record di liceo o diploma.', highSchool.institutions, 'Non ci sono scuole con più di un profilo associato.')}
@@ -183,44 +173,9 @@ function renderStatistics() {
       <p class="stats-method">Riferimento per le denominazioni universitarie: <a href="https://sir.mur.gov.it/index.php/index/enti" target="_blank" rel="noopener noreferrer">elenco MUR degli atenei</a>.</p>
       <a class="back-link" href="#">Torna all’elenco delle persone</a>
     </section>`;
-  app.insertAdjacentHTML('beforeend', filterDialogMarkup());
-  document.getElementById('open-stats-filter').addEventListener('click', () => openStatisticsFilter());
   document.querySelectorAll('[data-school-tab]').forEach(button => button.addEventListener('click', () => {
-    schoolView = button.dataset.schoolTab; selectedSchool = ''; schoolSearch = ''; schoolListLimit = 50; renderStatistics();
+    schoolView = button.dataset.schoolTab; renderStatistics();
   }));
-  document.querySelectorAll('[data-school-category]').forEach(button => button.addEventListener('click', () => {
-    selectedSchool = button.dataset.schoolCategory; schoolView = 'only'; schoolSearch = ''; schoolListLimit = 50; renderStatistics();
-  }));
-  document.getElementById('school-person-search')?.addEventListener('input', event => {
-    schoolSearch = event.target.value; schoolListLimit = 50; updateSchoolOnlyNames();
-  });
-  document.getElementById('school-show-more')?.addEventListener('click', () => {
-    schoolListLimit += 50; updateSchoolOnlyNames();
-  });
-  document.querySelectorAll('[data-rate-filter]').forEach(button => button.addEventListener('click', () => {
-    const preset = button.dataset.rateFilter === 'field' ? { field: button.dataset.rateValue } : { school: button.dataset.rateValue };
-    openStatisticsFilter(preset);
-  }));
-}
-
-function updateSchoolOnlyNames() {
-  const names = selectedSchool ? statistics.highSchool.schoolOnlyProfilesByCategory[selectedSchool] || [] : statistics.highSchool.schoolOnlyProfiles;
-  const filteredNames = names.filter(name => normalize(name).includes(normalize(schoolSearch)));
-  const list = document.getElementById('school-only-names');
-  if (!list) return;
-  list.innerHTML = filteredNames.slice(0, schoolListLimit).map(name => `<li><a href="#persona/${encodeURIComponent(name)}">${escape(name)}</a></li>`).join('') || '<li class="stats-empty">Nessun profilo corrispondente.</li>';
-  const count = document.getElementById('school-person-count');
-  if (count) count.textContent = `${number.format(filteredNames.length)} profili`;
-  let moreButton = document.getElementById('school-show-more');
-  if (filteredNames.length > schoolListLimit) {
-    if (!moreButton) {
-      list.insertAdjacentHTML('afterend', '<button id="school-show-more" class="stats-show-more" type="button">Mostra altri profili</button>');
-      moreButton = document.getElementById('school-show-more');
-    }
-    moreButton.hidden = false;
-    moreButton.textContent = `Mostra altri ${Math.min(50, filteredNames.length - schoolListLimit)} profili`;
-    moreButton.onclick = () => { schoolListLimit += 50; updateSchoolOnlyNames(); };
-  } else if (moreButton) moreButton.hidden = true;
 }
 
 function renderFilterChoices(preset = {}) {
@@ -238,6 +193,7 @@ function renderFilterChoices(preset = {}) {
     const school = [...document.querySelectorAll('input[name="school-category"]')].find(input => input.value === preset.school);
     if (school) school.checked = true;
   }
+  document.getElementById('filter-school-only').checked = Boolean(preset.schoolOnly);
   const search = document.getElementById('filter-field-search');
   search.value = '';
   search.oninput = () => {
@@ -246,12 +202,13 @@ function renderFilterChoices(preset = {}) {
       label.hidden = term && !normalize(label.textContent).includes(term);
     });
   };
-  document.querySelectorAll('#stats-filter-dialog input[type="checkbox"]').forEach(input => input.addEventListener('change', updateStatisticsFilterResults));
+  document.querySelectorAll('#stats-filter-dialog input[type="checkbox"]').forEach(input => input.addEventListener('change', markFilterResultPending));
+  document.getElementById('filter-calculate').onclick = updateStatisticsFilterResults;
   document.getElementById('filter-reset').onclick = () => {
     document.querySelectorAll('#stats-filter-dialog input[type="checkbox"]').forEach(input => { input.checked = false; });
     search.value = '';
     document.querySelectorAll('#filter-field-options .stats-checkbox-option').forEach(label => { label.hidden = false; });
-    updateStatisticsFilterResults();
+    markFilterResultPending();
   };
   document.getElementById('filter-done').onclick = () => document.getElementById('stats-filter-dialog').close();
   document.getElementById('filter-close').onclick = () => document.getElementById('stats-filter-dialog').close();
@@ -275,15 +232,20 @@ function updateStatisticsFilterResults() {
   const fields = [...document.querySelectorAll('input[name="degree-field"]:checked')].map(input => input.value);
   const years = [...document.querySelectorAll('input[name="degree-year"]:checked')].map(input => input.value);
   const schools = [...document.querySelectorAll('input[name="school-category"]:checked')].map(input => input.value);
+  const onlySchool = document.getElementById('filter-school-only').checked;
   const hasDegreeFilter = fields.length > 0 || years.length > 0;
-  const matches = filterProfiles.filter(([, degrees, profileSchools]) => {
+  const matches = filterProfiles.filter(([, degrees, profileSchools, , profileOnlySchool]) => {
     const matchesDegree = !hasDegreeFilter || degrees.some(([field, year]) => (!fields.length || fields.includes(field)) && (!years.length || years.includes(year)));
     const matchesSchool = !schools.length || profileSchools.some(school => schools.includes(school));
-    return matchesDegree && matchesSchool;
+    return matchesDegree && matchesSchool && (!onlySchool || profileOnlySchool);
   });
   const electedCount = matches.filter(profile => profile[3]).length;
   const rate = matches.length ? new Intl.NumberFormat('it-IT', { maximumFractionDigits: 1 }).format(electedCount / matches.length * 100) : '0';
   document.getElementById('stats-filter-result').innerHTML = `<div><span>Candidati corrispondenti</span><strong>${number.format(matches.length)}</strong></div><div><span>Eletti corrispondenti</span><strong>${number.format(electedCount)}</strong></div><div><span>Eletti sui candidati</span><strong>${rate}%</strong></div>`;
+}
+
+function markFilterResultPending() {
+  document.getElementById('stats-filter-result').innerHTML = '<span>Selezione modificata. Premi Calcola per aggiornare i risultati.</span>';
 }
 
 async function openStatisticsFilter(preset = {}) {
@@ -295,7 +257,7 @@ async function openStatisticsFilter(preset = {}) {
   result.innerHTML = '<span>Caricamento dei dati di filtro…</span>';
   try {
     await loadStatisticsFilterProfiles();
-    updateStatisticsFilterResults();
+    markFilterResultPending();
   } catch (error) {
     result.innerHTML = `<span>${escape(error.message || 'Impossibile caricare i dati di filtro.')}</span>`;
   }
