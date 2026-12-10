@@ -4,13 +4,21 @@ import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
 import { gzipSync } from 'node:zlib';
 
+async function waitForArchive(getElementById) {
+  for (let attempt = 0; attempt < 100; attempt++) {
+    if (!getElementById('app').innerHTML.includes('Caricamento dell’archivio')) return;
+    await new Promise(resolve => setTimeout(resolve, 10));
+  }
+  throw new Error('The archive did not finish loading in time.');
+}
+
 test('unsupported browsers and damaged compressed data show an error instead of an empty archive', async () => {
   const helpers = (await readFile(new URL('../src/data.js', import.meta.url), 'utf8')).replace(/^export /gm, '');
   const app = await readFile(new URL('../src/app.js', import.meta.url), 'utf8');
   for (const supported of [false, true]) {
     const nodes = new Map();
     const getElementById = id => {
-      if (!nodes.has(id)) nodes.set(id, { innerHTML: '', textContent: '', attributes: {}, setAttribute(key, value) { this.attributes[key] = value; }, addEventListener() {} });
+      if (!nodes.has(id)) nodes.set(id, { innerHTML: '', textContent: id === 'statistics-data' ? '{}' : '', attributes: {}, setAttribute(key, value) { this.attributes[key] = value; }, addEventListener() {} });
       return nodes.get(id);
     };
     getElementById('archive-data').textContent = Buffer.from('not gzip data').toString('base64');
@@ -18,8 +26,10 @@ test('unsupported browsers and damaged compressed data show an error instead of 
       URL, Intl, atob, Blob, Response,
       ...(supported ? { DecompressionStream } : {}),
       console: { error() {} }, document: { getElementById },
+      location: { hash: '' },
       window: { addEventListener() {} },
     });
+    await waitForArchive(getElementById);
     assert.match(getElementById('app').innerHTML, supported ? /Archivio non disponibile/ : /Browser da aggiornare/);
     assert.equal(getElementById('app').attributes['aria-busy'], 'false');
   }
@@ -34,7 +44,7 @@ test('profile lists distinct PDFs, links source filenames, and leaves unmatched 
   ];
   const nodes = new Map();
   const getElementById = id => {
-    if (!nodes.has(id)) nodes.set(id, { innerHTML: '', textContent: '', setAttribute() {}, addEventListener() {} });
+    if (!nodes.has(id)) nodes.set(id, { innerHTML: '', textContent: id === 'statistics-data' ? '{}' : '', setAttribute() {}, addEventListener() {} });
     return nodes.get(id);
   };
   getElementById('archive-data').textContent = gzipSync(JSON.stringify({ headers, rows, pdfs: {
@@ -48,8 +58,10 @@ test('profile lists distinct PDFs, links source filenames, and leaves unmatched 
     document: { getElementById },
     window: { addEventListener() {}, scrollTo() {} },
   });
+  await waitForArchive(getElementById);
   const html = getElementById('app').innerHTML;
-  const section = html.match(/<section class="pdf-section"[\s\S]*?<\/section>/)[0];
+  const section = html.match(/<section class="pdf-section"[\s\S]*?<\/section>/)?.[0];
+  assert.ok(section, html);
   assert.equal((section.match(/<li>/g) || []).length, 2);
   assert.match(section, /2 PDF/);
   assert.match(section, /1 file di origine senza link PDF disponibile/);
@@ -69,7 +81,7 @@ test('new-schema profiles infer names and show institution, city, grades, eviden
   ];
   const nodes = new Map();
   const getElementById = id => {
-    if (!nodes.has(id)) nodes.set(id, { innerHTML: '', textContent: '', setAttribute() {}, addEventListener() {} });
+    if (!nodes.has(id)) nodes.set(id, { innerHTML: '', textContent: id === 'statistics-data' ? '{}' : '', setAttribute() {}, addEventListener() {} });
     return nodes.get(id);
   };
   getElementById('archive-data').textContent = gzipSync(JSON.stringify({ headers, rows, pdfs: {
@@ -82,6 +94,7 @@ test('new-schema profiles infer names and show institution, city, grades, eviden
     location: { hash: '#persona/Anna%20Maria%20Rossi' },
     document: { getElementById }, window: { addEventListener() {}, scrollTo() {} },
   });
+  await waitForArchive(getElementById);
   const html = getElementById('app').innerHTML;
   assert.match(html, /<h1>Anna Maria Rossi<\/h1>/);
   assert.match(html, /13 campi per record/);

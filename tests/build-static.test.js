@@ -11,7 +11,7 @@ import { parseCSV } from '../src/data.js';
 test('standalone build preserves data and picks up a replacement CSV with new rows and columns', async context => {
   const directory = await mkdtemp(join(tmpdir(), 'archiviocv-build-'));
   context.after(() => rm(directory, { recursive: true, force: true }));
-  for (const file of ['package.json', 'scripts/build-static.js', 'scripts/pdf-links.js', 'src/data.js', 'src/app.js', 'src/theme.js', 'src/styles.css', 'src/index.template.html']) {
+  for (const file of ['package.json', 'scripts/build-static.js', 'scripts/pdf-links.js', 'scripts/statistics.js', 'scripts/universities.js', 'src/data.js', 'src/app.js', 'src/theme.js', 'src/styles.css', 'src/index.template.html']) {
     await mkdir(dirname(join(directory, file)), { recursive: true });
     await copyFile(new URL(`../${file}`, import.meta.url), join(directory, file));
   }
@@ -44,7 +44,7 @@ test('standalone build preserves data and picks up a replacement CSV with new ro
     execFileSync(process.execPath, ['scripts/build-static.js'], { cwd: directory });
     const html = await readFile(join(directory, 'index.html'), 'utf8');
     const scripts = [...html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)];
-    assert.equal(scripts.length, 3, 'CSV contents must not create additional script elements.');
+    assert.equal(scripts.length, 5, 'CSV contents must not create additional script elements.');
     const archiveScript = scripts.find(([, attributes]) => attributes.includes('id="archive-data"'));
     assert.match(archiveScript[1], /data-encoding="gzip-base64"/);
     const data = JSON.parse(gunzipSync(Buffer.from(archiveScript[2], 'base64')).toString('utf8'));
@@ -52,7 +52,7 @@ test('standalone build preserves data and picks up a replacement CSV with new ro
     assert.deepEqual({ headers: data.headers, records }, parseCSV(csv));
     assert.deepEqual(data.pdfs.paths.map(path => data.pdfs.base + path), urls);
     for (const [, attributes, body] of scripts) {
-      if (!attributes.includes('id="archive-data"')) new Script(body);
+      if (!attributes.includes('id="archive-data"') && !attributes.includes('type="application/json"') && !attributes.includes('type="application/octet-stream"')) new Script(body);
     }
     assert.ok(!html.includes('/* INLINE_'));
     assert.ok(!/<script[^>]+src=|<link[^>]+stylesheet|fetch\(/.test(html));
