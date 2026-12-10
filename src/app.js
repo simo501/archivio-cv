@@ -3,6 +3,9 @@ const app = document.getElementById('app');
 const number = new Intl.NumberFormat('it-IT');
 let people = [], headers = [], recordCount = 0;
 let pdfLinks = new Map();
+let statistics;
+let archiveLoaded = false;
+let archiveLoading = false;
 let query = '', initial = '', surnameInitial = '', recordFilter = '', page = 1, listScroll = 0;
 
 const labels = {
@@ -82,6 +85,62 @@ function renderHome() {
     renderResults();
   }));
   renderResults();
+}
+
+function renderBars(items, emptyMessage = 'Nessun dato disponibile') {
+  if (!items.length) return `<p class="stats-empty">${emptyMessage}</p>`;
+  const maximum = Math.max(...items.map(item => item.count), 1);
+  return `<ol class="stats-bars">${items.map(item => {
+    const width = Math.max(2, item.count / maximum * 100);
+    return `<li><div class="stats-bar-label"><span>${escape(item.label)}</span><strong>${number.format(item.count)}</strong></div><div class="stats-bar-track" aria-hidden="true"><span style="width:${width}%"></span></div></li>`;
+  }).join('')}</ol>`;
+}
+
+function renderStatSection(title, subtitle, items, emptyMessage) {
+  return `<section class="stats-section"><div class="stats-section-heading"><div><h2>${title}</h2><p>${subtitle}</p></div></div>${renderBars(items, emptyMessage)}</section>`;
+}
+
+function renderStatistics() {
+  const { summary, highSchool, quality } = statistics;
+  app.setAttribute('aria-busy', 'false');
+  document.title = 'Statistiche · ArchivioCV';
+  const summaryCards = [
+    ['Persone', summary.people],
+    ['Record di studio', summary.educationRecords],
+    ['Con laurea completata', summary.degreePeople],
+    ['Senza laurea completata', summary.withoutDegree],
+    ['Senza dati di studio', summary.noEducationData],
+    ['Con altri titoli universitari', summary.otherUniversityTitles],
+  ];
+  const schoolHighlights = [
+    { label: 'Liceo classico', count: highSchool.classical },
+    { label: 'Liceo scientifico', count: highSchool.scientific },
+    { label: 'Classico senza laurea completata', count: highSchool.nonGraduatesClassical },
+    { label: 'Scientifico senza laurea completata', count: highSchool.nonGraduatesScientific },
+  ];
+  const resolutionLabels = { explicit: 'Istituto esplicito nel CV', resolved: 'Istituto identificato', ambiguous: 'Identificazione ambigua' };
+  const statusLabels = { COMPLETED: 'Completato', ONGOING: 'In corso', INCOMPLETE: 'Incompleto', UNKNOWN: 'Non specificato' };
+  const resolution = quality.institutionResolution.map(item => ({ ...item, label: resolutionLabels[item.label] || item.label }));
+  const statuses = quality.status.map(item => ({ ...item, label: statusLabels[item.label] || item.label }));
+  app.innerHTML = `
+    <nav class="breadcrumb" aria-label="Percorso"><a href="#">Tutte le persone</a><span aria-hidden="true">/</span><span>Statistiche</span></nav>
+    <section class="statistics-page" aria-labelledby="page-title">
+      <header class="statistics-intro"><p class="eyebrow">L’ARCHIVIO · DATI IN SINTESI</p><h1 id="page-title">Statistiche</h1><p>Una panoramica sui titoli e sui percorsi scolastici registrati nel dataset corrente.</p></header>
+      <div class="stats-summary" aria-label="Numeri principali">${summaryCards.map(([label, count]) => `<article class="stats-card"><strong>${number.format(count)}</strong><span>${label}</span></article>`).join('')}</div>
+      <p class="stats-method">Le persone sono contate una sola volta in ogni categoria. “Laurea completata” richiede un tipo di titolo LAUREA_* e lo stato COMPLETED nel CSV; gli stati in corso o non specificati non sono conteggiati come lauree conseguite. Le barre confrontano i valori all’interno della stessa sezione.</p>
+      <div class="stats-grid">
+        <section class="stats-section stats-feature" aria-labelledby="schools-title"><div class="stats-section-heading"><div><h2 id="schools-title">Scuola superiore</h2><p>Persone con un record di liceo classico o scientifico.</p></div></div>${renderBars(schoolHighlights)}</section>
+        ${renderStatSection('Titoli registrati', 'Numero di record per tipo di titolo, come classificato nel CSV.', statistics.degreesByType)}
+        ${renderStatSection('Aree di studio più frequenti', 'Persone con almeno un record di laurea completata nell’area indicata da `field_of_study`.', statistics.fields)}
+        ${renderStatSection('Indirizzi delle scuole superiori', 'Persone per indirizzo riportato in `field_of_study` nei record di liceo o diploma.', highSchool.fields)}
+        ${renderStatSection('Istituti universitari più ricorrenti', 'Persone associate a ciascun istituto nei record di laurea completata.', statistics.institutions, 'Non ci sono istituti con più di un profilo associato.')}
+        ${renderStatSection('Scuole superiori più ricorrenti', 'Persone associate a ciascuna scuola nei record di liceo o diploma.', highSchool.institutions, 'Non ci sono scuole con più di un profilo associato.')}
+        ${renderStatSection('Record per persona', 'Distribuzione delle persone in base al numero di titoli registrati.', statistics.multipleRecords)}
+        ${renderStatSection('Titoli per decennio', 'Record con un anno di conseguimento nel formato a quattro cifre.', statistics.decades, 'Il CSV non contiene anni di conseguimento riconoscibili.')}
+        <section class="stats-section"><div class="stats-section-heading"><div><h2>Completezza dei dati</h2><p>Campi e stati presenti nei record di studio.</p></div></div><div class="stats-quality"><div><strong>${number.format(quality.peopleWithGrade)}</strong><span>persone con un voto riportato</span></div><div><strong>${number.format(quality.peopleWithHonors)}</strong><span>persone con lode riportata</span></div><div><strong>${number.format(quality.recordsWithoutYear)}</strong><span>record senza anno riconoscibile</span></div></div><h3>Stato del titolo</h3>${renderBars(statuses)}<h3>Identificazione dell’istituto</h3>${renderBars(resolution)}</section>
+      </div>
+      <a class="back-link" href="#">Torna all’elenco delle persone</a>
+    </section>`;
 }
 
 function goToPage(nextPage) {
@@ -198,7 +257,12 @@ function renderDetail(name) {
 }
 
 function route(focus = false) {
-  if (location.hash.startsWith('#persona/')) {
+  if (location.hash === '#statistiche') {
+    renderStatistics(); window.scrollTo(0, 0);
+  } else if (!archiveLoaded) {
+    app.innerHTML = '<p class="loading" role="status">Caricamento dell’archivio…</p>';
+    if (!archiveLoading) load();
+  } else if (location.hash.startsWith('#persona/')) {
     let name;
     try { name = decodeURIComponent(location.hash.slice(9)); } catch { name = ''; }
     renderDetail(name); window.scrollTo(0, 0);
@@ -207,6 +271,8 @@ function route(focus = false) {
 }
 
 async function load() {
+  if (archiveLoading || archiveLoaded) return;
+  archiveLoading = true;
   app.setAttribute('aria-busy', 'true');
   try {
     if (typeof DecompressionStream !== 'function') {
@@ -226,12 +292,14 @@ async function load() {
     const records = data.rows.map(row => Object.fromEntries(data.headers.map((header, index) => [header, row[index]])));
     people = groupPeople(records);
     recordCount = people.reduce((total, person) => total + person.educationRecords.length, 0);
+    archiveLoaded = true;
     route();
   } catch (error) {
     console.error('Impossibile caricare il CSV:', error);
     app.innerHTML = '<div class="empty-state"><h1>Archivio non disponibile</h1><p>Non è stato possibile leggere i dati incorporati. Rigenera index.html dal file CSV originale.</p><button id="retry">Riprova</button></div>';
     document.getElementById('retry').addEventListener('click', load);
-  } finally { app.setAttribute('aria-busy', 'false'); }
+  } finally { archiveLoading = false; app.setAttribute('aria-busy', 'false'); }
 }
 window.addEventListener('hashchange', () => route(true));
-load();
+statistics = JSON.parse(document.getElementById('statistics-data').textContent);
+route();

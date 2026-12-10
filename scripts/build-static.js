@@ -2,6 +2,7 @@ import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
 import { parseCSV, sourceFilenames, groupPeople } from '../src/data.js';
 import { indexPDFLinks, compactPDFLinks } from './pdf-links.js';
+import { computeStatistics } from './statistics.js';
 
 const projectRoot = new URL('../', import.meta.url);
 const read = file => readFile(new URL(file, projectRoot), 'utf8');
@@ -18,6 +19,7 @@ const [template, styles, theme, helpers, app, csv] = await Promise.all([
 const { headers, records } = parseCSV(csv);
 // Validate that every row can be assigned to a person before publishing the archive.
 const people = groupPeople(records);
+const statistics = computeStatistics(records, people);
 const pdfIndex = indexPDFLinks(await read(`data/${linkFiles[0]}`), linkFiles[0]);
 const filenames = [...new Set(records.flatMap(sourceFilenames))];
 const urls = filenames.filter(filename => pdfIndex.has(filename)).map(filename => pdfIndex.get(filename));
@@ -30,6 +32,7 @@ const safeScript = value => value.replace(/<\/script/gi, '<\\/script');
 const html = template
   .replace('/* INLINE_THEME */', () => safeScript(theme))
   .replace('/* INLINE_STYLES */', () => styles)
+  .replace('/* INLINE_STATS */', () => safeScript(JSON.stringify(statistics)))
   .replace('/* INLINE_DATA */', () => data)
   .replace('/* INLINE_APP */', () => safeScript(script));
 
@@ -39,3 +42,4 @@ console.log(`Matched PDF links for ${urls.length}/${filenames.length} source fil
 console.log(`Read PDF URLs from ${linkFiles[0]}.`);
 console.log(`Loaded ${records.length} records for ${people.length} people from ${csvFiles[0]}.`);
 console.log(`Embedded data: ${Buffer.byteLength(json)} bytes → ${data.length} bytes (gzip + Base64).`);
+console.log(`Precomputed statistics: ${statistics.summary.educationRecords} education records, ${statistics.summary.degreePeople} people with a degree record.`);

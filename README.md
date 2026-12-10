@@ -22,6 +22,8 @@ Each profile also lists its original curriculum PDFs. Click a PDF or a linked so
 
 The light and dark themes follow your system settings until you choose one yourself. The visual style is described in [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md).
 
+The **Statistiche** page summarizes degree types, completed degrees, school paths, study areas, institutions, years, and data completeness. The build recalculates its compact summary from the active CSV. It is embedded separately from the gzip-compressed archive, so opening the statistics page doesn't require the browser to unpack every CV record first.
+
 ## Making changes
 
 ### Updating GitHub Pages
@@ -46,7 +48,7 @@ To update your local standalone copy after changing the CSV or interface, run th
 npm run build
 ```
 
-There are no packages to install. The build reads the CSV and puts the data, CSS, and JavaScript into `index.html`. Column names are stored once, with each record stored as an array of values. The data and PDF link index are then compressed with gzip and embedded as Base64. The browser decompresses the data and restores the fields when opening the page. All original values are preserved, including Unicode, empty values, and multiline excerpts. This runs automatically in GitHub Actions whenever the source changes.
+There are no packages to install. The build reads the CSV and puts the data, CSS, and JavaScript into `index.html`. Column names are stored once, with each record stored as an array of values. The data and PDF link index are then compressed with gzip and embedded as Base64. The browser decompresses the data and restores the fields when opening the archive. All original values are preserved, including Unicode, empty values, and multiline excerpts. The compact statistics summary is precomputed by `scripts/statistics.js` and embedded separately for immediate display. The build runs automatically in GitHub Actions whenever the source changes.
 
 Only PDF links referenced by the CSV are embedded, and their shared URL prefix is stored once. The PDFs themselves aren't downloaded or embedded.
 
@@ -64,6 +66,7 @@ The project is organized like this:
 │   └── theme.js               # Theme preferences
 ├── scripts/
 │   ├── build-static.js        # Builds index.html
+│   ├── statistics.js          # Precomputes the statistics summary
 │   └── pdf-links.js           # Validates and matches PDF links
 ├── data/
 │   ├── *.csv                  # Source dataset (exactly one)
