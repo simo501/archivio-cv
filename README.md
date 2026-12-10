@@ -22,7 +22,7 @@ Each profile also lists its original curriculum PDFs. Click a PDF or a linked so
 
 The light and dark themes follow your system settings until you choose one yourself. The visual style is described in [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md).
 
-The **Statistiche** page summarizes degree types, completed degrees, school paths, study areas, institutions, years, and data completeness. The build recalculates its compact summary from the active CSV. It is embedded separately from the gzip-compressed archive, so opening the statistics page doesn't require the browser to unpack every CV record first.
+The **Statistiche** page summarizes degree types, completed degrees, school paths, study areas, institutions, years, and data completeness. It also compares elected people with the candidates in the archive when `data/Eletti_politiche_2022.csv` is present. Names are matched after accent and punctuation normalization; a unique match that differs only by added or omitted middle names is also accepted. Unmatched and ambiguous names are excluded from title-specific percentages. The percentages show the elected share among profiles in this archive that have the selected title; they are not a general election forecast. The **Filtra** dialog combines graduation area, year, and school type to count matching candidates and elected profiles. The school section can switch to people whose education records contain only school qualifications, and each school type opens its matching profiles. The build recalculates the summary from the current source files. It is embedded separately from the gzip-compressed archive, so opening the statistics page doesn't require the browser to unpack every CV record first. The filter dialog loads its smaller, separately compressed profile traits only when opened.
 
 ## Making changes
 
@@ -34,7 +34,7 @@ After that, replace the CSV and commit it to `main`, either from your computer o
 
 Keep one PDF URL list in `data/`, with a filename matching `cv_links*.txt` and one URL per line. The current list is `data/cv_links_all_sections.txt`. The build matches the full PDF filename to the CSV's `.txt` filename, including its numeric IDs, using both `filename` and the pipe-separated `source_files` field. Matching is exact; it doesn't guess based on a person's name. Update this list when adding CVs and commit it alongside the CSV. Missing matches are reported during the build and shown without a link; conflicting URLs for the same source filename stop the build.
 
-Keep exactly one CSV file in `data/`. Its filename can change. It must include either `persona`, or a `filename` from which the candidate's name can be read. Other columns are included automatically, and row counts can change without updating the tests.
+Keep exactly one education CSV in `data/`. Its filename can change. It must include either `persona`, or a `filename` from which the candidate's name can be read. Other columns are included automatically. The optional `Eletti_politiche_2022.csv` is a semicolon-separated list with the columns `Camera o Senato` and `Nome e cognome`; it is kept separate from the education dataset. Row counts can change without updating the tests.
 
 The current dataset is `data/education_gpt6_luna_all_deduplicated.csv`. Previous versions are kept in `data/archive/` and aren't included in the build. When `source_files` is absent, PDF links are matched using `filename`; all distinct files across a person's records are still listed.
 
@@ -67,9 +67,10 @@ The project is organized like this:
 ├── scripts/
 │   ├── build-static.js        # Builds index.html
 │   ├── statistics.js          # Precomputes the statistics summary
+│   ├── universities.js        # MUR reference names for institution matching
 │   └── pdf-links.js           # Validates and matches PDF links
 ├── data/
-│   ├── *.csv                  # Source dataset (exactly one)
+│   ├── *.csv                  # Education dataset and optional election results
 │   ├── cv_links*.txt          # Original PDF URLs (exactly one list)
 │   └── archive/               # Previous datasets, excluded from the build
 ├── tests/                     # Data, build, PDF, and rendering checks
