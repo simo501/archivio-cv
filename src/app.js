@@ -134,7 +134,7 @@ function renderSchoolArea() {
 }
 
 function filterDialogMarkup() {
-  return `<dialog id="stats-filter-dialog" class="stats-filter-dialog" aria-labelledby="filter-dialog-title"><div class="stats-filter-dialog-inner"><div class="stats-filter-heading"><div><p class="eyebrow">ESPLORA L’ARCHIVIO</p><h2 id="filter-dialog-title">Filtra i candidati</h2></div><button id="filter-close" class="stats-dialog-close" type="button" aria-label="Chiudi filtri">×</button></div><p class="stats-filter-help">Nella stessa sezione basta corrispondere a una delle opzioni selezionate; le sezioni diverse devono corrispondere tutte. Area e anno si riferiscono allo stesso titolo di laurea.</p><div class="stats-filter-columns"><section><h3>Area della laurea completata</h3><label class="stats-filter-search">Cerca un’area<input id="filter-field-search" type="search" placeholder="Es. Giurisprudenza" autocomplete="off"></label><div id="filter-field-options" class="stats-checkbox-list"></div></section><section><h3>Anno della laurea</h3><div id="filter-year-options" class="stats-checkbox-list stats-checkbox-years"></div></section><section><h3>Scuola superiore</h3><div id="filter-school-options" class="stats-checkbox-list"></div><label class="stats-checkbox-option stats-school-only-option"><input id="filter-school-only" type="checkbox"><span>Solo titoli di scuola superiore</span></label></section></div><div id="stats-filter-result" class="stats-filter-result" role="status" aria-live="polite"><span>Seleziona le caratteristiche e premi Calcola.</span></div><div class="stats-filter-actions"><button id="filter-reset" type="button">Azzera filtri</button><div><button id="filter-calculate" class="stats-filter-open" type="button">Calcola</button><button id="filter-done" type="button">Chiudi</button></div></div></div></dialog>`;
+  return `<dialog id="stats-filter-dialog" class="stats-filter-dialog" aria-labelledby="filter-dialog-title"><div class="stats-filter-dialog-inner"><div class="stats-filter-heading"><div><p class="eyebrow">ESPLORA L’ARCHIVIO</p><h2 id="filter-dialog-title">Filtra i candidati</h2></div><button id="filter-close" class="stats-dialog-close" type="button" aria-label="Chiudi filtri">×</button></div><p class="stats-filter-help">Nella stessa sezione basta corrispondere a una delle opzioni selezionate; le sezioni diverse devono corrispondere tutte. Area e anno si riferiscono allo stesso titolo di laurea.</p><div class="stats-filter-columns"><section><h3>Area della laurea completata</h3><label class="stats-filter-search">Cerca un’area<input id="filter-field-search" type="search" placeholder="Es. Giurisprudenza" autocomplete="off"></label><div id="filter-field-options" class="stats-checkbox-list"></div></section><section><h3>Anno della laurea</h3><div id="filter-year-options" class="stats-checkbox-list stats-checkbox-years"></div></section><section><h3>Scuola superiore</h3><div id="filter-school-options" class="stats-checkbox-list"></div><label class="stats-checkbox-option stats-school-only-option"><input id="filter-school-only" type="checkbox"><span>Solo titoli di scuola superiore</span></label></section></div><div id="stats-filter-result" class="stats-filter-result" role="status" aria-live="polite"><span>Seleziona le caratteristiche e premi Calcola.</span></div><div id="stats-filter-matches" class="stats-filter-matches"></div><div class="stats-filter-actions"><button id="filter-reset" type="button">Azzera filtri</button><div><button id="filter-calculate" class="stats-filter-open" type="button">Calcola</button><button id="filter-done" type="button">Chiudi</button></div></div></div></dialog>`;
 }
 
 function renderStatistics() {
@@ -242,10 +242,22 @@ function updateStatisticsFilterResults() {
   const electedCount = matches.filter(profile => profile[3]).length;
   const rate = matches.length ? new Intl.NumberFormat('it-IT', { maximumFractionDigits: 1 }).format(electedCount / matches.length * 100) : '0';
   document.getElementById('stats-filter-result').innerHTML = `<div><span>Candidati corrispondenti</span><strong>${number.format(matches.length)}</strong></div><div><span>Eletti corrispondenti</span><strong>${number.format(electedCount)}</strong></div><div><span>Eletti sui candidati</span><strong>${rate}%</strong></div>`;
+  renderFilterMatches(matches);
+}
+
+function renderFilterMatches(matches, limit = 50) {
+  const visibleMatches = matches.slice(0, limit);
+  const rows = visibleMatches.map(([name, , , elected]) => `<li><a href="#persona/${encodeURIComponent(name)}">${escape(name)}${elected ? '<span class="filter-match-elected">Eletto</span>' : ''}</a></li>`).join('');
+  const moreCount = Math.min(50, matches.length - limit);
+  const moreButton = moreCount ? `<button id="filter-show-more" class="stats-show-more" type="button">Mostra altri ${number.format(moreCount)} profili</button>` : '';
+  const title = matches.length ? `<h3>Profili corrispondenti <span>${number.format(matches.length)}</span></h3>` : '<p class="stats-empty">Nessun profilo corrispondente ai filtri scelti.</p>';
+  document.getElementById('stats-filter-matches').innerHTML = `${title}${rows ? `<ul class="filter-match-list">${rows}</ul>` : ''}${moreButton}`;
+  document.getElementById('filter-show-more')?.addEventListener('click', () => renderFilterMatches(matches, limit + 50));
 }
 
 function markFilterResultPending() {
   document.getElementById('stats-filter-result').innerHTML = '<span>Selezione modificata. Premi Calcola per aggiornare i risultati.</span>';
+  document.getElementById('stats-filter-matches').innerHTML = '';
 }
 
 async function openStatisticsFilter(preset = {}) {
