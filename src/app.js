@@ -248,8 +248,8 @@ function updateStatisticsFilterResults() {
 function renderFilterMatches(matches, limit = 50) {
   const visibleMatches = matches.slice(0, limit);
   const rows = visibleMatches.map(([name, , , elected]) => `<li><a href="#persona/${encodeURIComponent(name)}">${escape(name)}${elected ? '<span class="filter-match-elected">Eletto</span>' : ''}</a></li>`).join('');
-  const moreCount = Math.min(50, matches.length - limit);
-  const moreButton = moreCount ? `<button id="filter-show-more" class="stats-show-more" type="button">Mostra altri ${number.format(moreCount)} profili</button>` : '';
+  const moreCount = Math.max(0, Math.min(50, matches.length - limit));
+  const moreButton = matches.length > limit ? `<button id="filter-show-more" class="stats-show-more" type="button">Mostra altri ${number.format(moreCount)} profili</button>` : '';
   const title = matches.length ? `<h3>Profili corrispondenti <span>${number.format(matches.length)}</span></h3>` : '<p class="stats-empty">Nessun profilo corrispondente ai filtri scelti.</p>';
   document.getElementById('stats-filter-matches').innerHTML = `${title}${rows ? `<ul class="filter-match-list">${rows}</ul>` : ''}${moreButton}`;
   document.getElementById('filter-show-more')?.addEventListener('click', () => renderFilterMatches(matches, limit + 50));
